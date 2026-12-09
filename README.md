@@ -6,6 +6,15 @@ Editors/renderers, comparators and iterators may each have several competing imp
 
 The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 
+## Projects
+
+| Repository | Role |
+|---|---|
+| [docloop-spec](https://github.com/TATOAO/docloop-spec) | This specification, the Word reference implementation and the conformance suite |
+| [docloop-press](https://github.com/TATOAO/docloop-press) | DOCX editor and renderer for people and agents |
+| [docloop-loupe](https://github.com/TATOAO/docloop-loupe) | Comparator: page-by-page and content differences, down to the character |
+| [docloop-ratchet](https://github.com/TATOAO/docloop-ratchet) | Iteration loop: improves implementations against Word, one gated change at a time |
+
 ## Design principles
 
 1. **A protocol, not a framework.** Interfaces are JSON and files across a process boundary. No shared library is required. Any executable that reads and writes JSON can be an implementation.
@@ -40,14 +49,14 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 ```
               ┌──────────── implementation registry (06) ────────────┐
               │                                                       │
- renderer/1 ──┤ word-win (reference) · lo-bridge · galley-rs · …
- editor/1   ──┤ word-win (reference) · galley-rs · …
+ renderer/1 ──┤ word-win (reference) · lo-bridge · press-rs · …
+ editor/1   ──┤ word-win (reference) · press-rs · …
  comparator/1─┤ loupe-geom · loupe-vlm · loupe-ocr · …
               │                                                       │
               └─────────── the iterator calls only through interfaces ┘
 ```
 
-One implementation MAY implement several interfaces (for example `galley-rs` as both renderer and editor) and declares each in its manifest.
+One implementation MAY implement several interfaces (for example `press-rs` as both renderer and editor) and declares each in its manifest.
 
 ## Versioning
 
@@ -72,3 +81,9 @@ The checker verifies that every schema is valid, that every valid example in `ex
 ## Open questions
 
 Each document ends with its own open questions.
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE).
+
+If you redistribute this specification, its tools or a work derived from them, including in a commercial product, Apache-2.0 section 4(d) requires you to include the attribution in [NOTICE](NOTICE) in your documentation or wherever your third-party notices appear. If you use it in research or a publication, please cite it using [CITATION.cff](CITATION.cff).

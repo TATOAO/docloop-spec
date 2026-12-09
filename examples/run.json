@@ -15,7 +15,7 @@
       "build": "16.0.20625.20174"
     },
     "subject": {
-      "impl": "galley-rs",
+      "impl": "press-rs",
       "commit": "9f2c1e0"
     },
     "judges": [

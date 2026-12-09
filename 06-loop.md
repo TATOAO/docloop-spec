@@ -46,9 +46,9 @@ The iterator learns from the registry which implementations exist and where to g
   "implementations": [
     { "id": "word-win",   "repo": "local:shims/word-win", "ref": "main",               "role": "reference" },
     { "id": "lo-bridge",  "repo": "git@…/lo-bridge.git",  "ref": "lo-bridge/v0.1.0",   "role": "candidate" },
-    { "id": "galley-rs",  "repo": "git@…/galley.git",     "ref": "main",               "role": "candidate" },
-    { "id": "loupe-geom", "repo": "git@…/loupe.git",      "ref": "loupe-geom/v0.2.0",  "path": "geom", "role": "candidate" },
-    { "id": "loupe-vlm",  "repo": "git@…/loupe.git",      "ref": "exp/vlm-qwen",       "path": "vlm",  "role": "candidate" }
+    { "id": "press-rs",  "repo": "github:TATOAO/docloop-press","ref": "main",               "role": "candidate" },
+    { "id": "loupe-geom", "repo": "github:TATOAO/docloop-loupe","ref": "loupe-geom/v0.2.0",  "path": "geom", "role": "candidate" },
+    { "id": "loupe-vlm",  "repo": "github:TATOAO/docloop-loupe","ref": "exp/vlm-qwen",       "path": "vlm",  "role": "candidate" }
   ],
   "judges": {
     "render": ["loupe-geom@loupe-geom/v0.2.0"],
@@ -96,7 +96,7 @@ One run: one subject implementation, on one corpus, scored by a set of judges.
   "kind": "render",
   "corpus": { "id": "public-zh-en-2026q4", "sha256": "…" },
   "reference": { "impl": "word-win", "commit": "…", "build": "16.0.20625.20174" },
-  "subject":   { "impl": "galley-rs", "commit": "…" },
+  "subject":   { "impl": "press-rs", "commit": "…" },
   "judges":    [{ "impl": "loupe-geom", "commit": "…" }],
   "fontset": "sha256:…",
   "cases": [

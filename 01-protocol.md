@@ -97,7 +97,7 @@ Schemas: `Request` and `Response` in [schemas/common.schema.json](schemas/common
   "warnings": [],
   "error": null,
   "provenance": {
-    "impl": "galley-rs",
+    "impl": "press-rs",
     "version": "0.3.1",
     "commit": "9f2c1e0…",
     "interface": "renderer/1",

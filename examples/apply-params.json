@@ -57,7 +57,7 @@
         }
       },
       {
-        "op": "x-galley-rs.normalize_runs",
+        "op": "x-press-rs.normalize_runs",
         "target": null
       }
     ]
