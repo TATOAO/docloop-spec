@@ -17,7 +17,7 @@ Schema: [schemas/intake.schema.json](schemas/intake.schema.json).
 | Zone | Holds | Who can read | Who can write | Where |
 |---|---|---|---|---|
 | **Intake** | nothing; it only forwards | nobody | anyone | the intake service (§5) |
-| **Quarantine** | submitted files and their records | maintainer, triage curators (§7) | the intake service; screening | private storage, for example a private dataset repository |
+| **Quarantine** | submitted files and their records | maintainer, triage curators (§7) | the intake service; screening | private, non-versioned storage, for example a private storage bucket, so that deleting a file really removes it |
 | **Private corpus** | accepted private cases | maintainer; the oracle host | maintainer | the oracle host, plus an encrypted backup |
 | **Public data** | redistributable cases and their reference results | anyone | maintainer, oracle operator | the public dataset (§10) |
 
@@ -58,7 +58,7 @@ This specification does not fix where the service runs. The README names the off
 - accept one `.docx` file of at most 20 MiB per submission, together with the consent level, a description of the problem of at most 2,000 characters and, optionally, the implementation ID and commit that showed the problem and the views affected;
 - require a human-verification challenge, and apply rate limits per client and in total;
 - compute the file's SHA-256 and refuse files on the blocklist (§9);
-- write the file, once per SHA-256, and a submission record (§11) to Quarantine, using a credential that can write only there and cannot read, list or delete anything;
+- write the file, once per SHA-256, and a submission record (§11) to Quarantine, and nowhere else. It MUST NOT read, list, overwrite or delete anything there; where the storage supports it, its credential SHOULD make that impossible (write-only access, conditional writes such as `If-None-Match: *`);
 - discard the original file name;
 - keep client addresses only as salted hashes, for rate limiting, for at most 30 days;
 - return a receipt with the submission ID and a deletion token. The record stores only the token's SHA-256.
@@ -194,7 +194,7 @@ refs/<reference-build>/<cache-key>/layout.json      (when the reference produces
 
 ## Open questions
 
-- Where the official intake service runs, for example a Hugging Face Space or a Cloudflare Worker, and the exact wording of the terms.
+- Where the official intake service runs, for example a Cloudflare Worker or a Hugging Face Space in front of a private storage bucket, and the exact wording of the terms.
 - Whether scrubbing should also replace text while keeping the layout, for documents whose words are private but whose layout problem is not.
 - Whether screening could accept OLE objects and linked pictures by replacing them with their cached preview images.
 - How private submissions rotate into and out of the held-out set ([06](06-loop.md#open-questions)).
