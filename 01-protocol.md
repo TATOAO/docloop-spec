@@ -160,7 +160,7 @@ Fonts are the largest single source of rendering differences. Two renderers are 
 
 ## 7. Determinism
 
-- An implementation that declares `deterministic: true` MUST produce byte-identical artifacts in `result` for identical input, fontset and commit (time fields in provenance excepted). The conformance suite checks this by repeated runs.
+- An implementation that declares `deterministic: true` MUST produce byte-identical artifacts in `result` for identical input, fontset and commit (time fields in provenance excepted). The conformance suite checks this by repeated runs. Formats that embed times or random identifiers must have them fixed; for PDF see [03 §1.1](03-renderer.md#11-reproducible-pdf-output).
 - An implementation that declares `deterministic: false` MUST accept `seed` and SHOULD be stable for a fixed seed. The iterator runs it several times and judges distributions, not single results.
 
 ## 8. Platform rules

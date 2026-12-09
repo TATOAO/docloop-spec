@@ -22,7 +22,7 @@ A renderer lays out a DOCX into pages. Word, a LibreOffice wrapper and a from-sc
 | Field | Meaning |
 |---|---|
 | `document` | Input DOCX |
-| `fontset` | Fontset directory and ID ([01 §6](01-protocol.md#6-fontsets)). A reference renderer MAY ignore the directory but MUST record the fontset it actually used |
+| `fontset` | Fontset directory and ID ([01 §6](01-protocol.md#6-fontsets)). OPTIONAL in the schema: a candidate renderer MUST reject a request without it (`invalid_request`); a reference renderer uses the fonts installed with it, records the fontset it actually used, and warns when a given ID differs |
 | `view` | How tracked changes and comments are shown (§2). Default: `{ "revisions": "final", "comments": false }` |
 | `outputs` | Requested artifacts. `pdf` is REQUIRED; `layout` and `png` according to declared capabilities |
 | `layout_level` | Desired layout IR level; the implementation does its best within its capabilities and states the actual level in the result |
@@ -44,6 +44,15 @@ A renderer lays out a DOCX into pages. Word, a LibreOffice wrapper and a from-sc
 
 `result.view` echoes the view actually rendered.
 
+### 1.1 Reproducible PDF output
+
+Every renderer MUST write PDFs whose volatile metadata is fixed, so that a deterministic renderer can produce byte-identical files ([01 §7](01-protocol.md#7-determinism)):
+
+- `/CreationDate` and `/ModDate` in the document information dictionary, and the XMP `xmp:CreateDate`, `xmp:ModifyDate` and `xmp:MetadataDate`, are 2000-01-01T00:00:00+00:00;
+- the trailer `/ID` and the XMP `xmpMM:DocumentID` / `xmpMM:InstanceID` are derived from the file's content (for example from the SHA-256 of the file with these fields zeroed), never from time or randomness.
+
+A renderer that post-processes another program's PDF (as the Word reference does) SHOULD change only these fields, in place, so that every other byte stays as the program wrote it.
+
 Output directory:
 
 ```
@@ -64,10 +73,12 @@ Output directory:
 
 | `view.markup_mode` (only with `markup`) | Meaning |
 |---|---|
-| `inline` | Deletions and formatting changes are shown in the text flow; no balloons. Page geometry is unchanged |
-| `balloons` | Deletions, formatting changes and comments are shown in a markup pane in the margin, as Word's "All Markup" with balloons. Word shrinks the page content to make room, so geometry differs from `inline` |
+| `inline` | Deletions and formatting changes are shown in the text flow. Without comments there is no markup pane and page geometry is unchanged |
+| `balloons` | Deletions and formatting changes are shown as balloons in a markup pane in the margin, as Word's "All Markup" with balloons |
 
-`view.comments`: whether comment ranges and comment text are shown. With `inline`, comments are shown as highlighted ranges with reference marks only; with `balloons`, as balloons.
+`view.comments` (only with `markup`; ignored, and echoed as `false`, otherwise): whether comments are shown. Shown comments are always balloons in the markup pane, in both modes.
+
+Whenever there is a markup pane (`balloons`, or `inline` with comments shown), Word scales the page body down to make room: on Word 16.0.20625 with A4 and 1-inch margins, to about 75 %, moving the left text edge from 72 pt to 54 pt. Geometry therefore differs between views, and a comparator compares a candidate only with a reference rendered in the same view.
 
 Markup colours: the reference renders with Word's default "By author" colouring. How Word assigns colours to authors is not yet characterised (see open questions); until it is, comparators treat markup colour differences as `visual.region` with low severity, and the conformance suite records Word's observed assignments.
 
@@ -141,11 +152,14 @@ A renderer with `role: reference` (Word) MUST also:
 
 - Pin and record its program build (for example `Microsoft Word 16.0.20625.20174`, Windows ARM64) in provenance `host.reference_build`. A change of build is a change of ground truth; the iterator invalidates its cache.
 - Fix its export settings and record them in provenance `host.export_settings`. Recommended Word settings:
-  - `ExportAsFixedFormat`: `OptimizeFor=wdExportOptimizeForPrint`, `DocStructureTags=True`, `BitmapMissingFonts=True`; `Item=wdExportDocumentContent` for `final` / `original`, `Item=wdExportDocumentWithMarkup` for `markup`;
+  - `ExportAsFixedFormat`: `OptimizeFor=wdExportOptimizeForPrint`, `DocStructureTags=False`, `BitmapMissingFonts=True`; `Item=wdExportDocumentContent` for `final` / `original`, `Item=wdExportDocumentWithMarkup` for `markup`. Structure tags are off because Word's tagging is not reproducible: the same document exported twice in one Word instance was tagged once with a table header row and once without;
   - open documents read-only, without updating links, with `DisplayAlerts=wdAlertsNone`, after removing the Mark of the Web so Protected View does not intervene;
   - `Options.UpdateFieldsAtPrint = False`, `Options.UpdateLinksAtPrint = False` (so dates, TOCs etc. are not rewritten during export);
+  - `View.Type = wdPrintView`;
   - for `final` / `original`: `View.RevisionsFilter.Markup = wdRevisionsMarkupNone` and `View.RevisionsFilter.View = wdRevisionsViewFinal` / `wdRevisionsViewOriginal`;
-  - for `markup`: `View.RevisionsFilter.Markup = wdRevisionsMarkupAll`, `View.MarkupMode = wdInLineRevisions` (inline) or `wdBalloonRevisions` (balloons); `View.ShowComments` per `view.comments`; author colours left at "By author".
+  - for `markup`: `View.RevisionsFilter.Markup = wdRevisionsMarkupAll`, `View.RevisionsFilter.View = wdRevisionsViewFinal`, `View.MarkupMode = wdInLineRevisions` (inline) or `wdBalloonRevisions` (balloons); author colours left at "By author". `View.ShowComments` does not affect the export, so `comments: false` is implemented by deleting all comments from the unsaved, read-only copy before exporting;
+  - after changing view settings, set `View.Type` to `wdNormalView` and back to `wdPrintView`, then read the settings back. Without this re-layout Word exports with the markup mode and revisions view of the *previous* export (measured on 16.0.20625);
+  - fix the PDF metadata as in §1.1.
 - Produce level-1 layout IR from Word's own layout, not by reverse-engineering the PDF: walk lines via `Range.Information(wdActiveEndAdjustedPageNumber)`, `wdVerticalPositionRelativeToPage`, `wdHorizontalPositionRelativeToPage`, and convert Word character positions to canonical DocText anchors ([02 §3.2](02-doctext.md#32-character-mapping)).
 - Run Word only inside the interactive console session, as a resident worker started at logon. Callers in SSH or agent sessions reach it through the shim ([01 §2.3](01-protocol.md#23-out-of-process-and-out-of-session-implementations)). The worker MUST enforce a per-job timeout, kill and restart Word after a timeout or crash, and report `environment` when no interactive session exists.
 

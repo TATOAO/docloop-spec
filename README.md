@@ -78,6 +78,10 @@ python tools/check.py
 
 The checker verifies that every schema is valid, that every valid example in `examples/` passes and every invalid one is rejected, and that every operation in the catalog has a valid argument schema and a VBA template that only uses declared arguments and helpers. Run it after any change. It needs `jsonschema` 4.18 or later.
 
+## Reference implementation
+
+[`impls/word-win`](impls/word-win) is the reference renderer: `renderer/1` backed by Microsoft Word for Windows. It lives here, next to the specification, because its behaviour is the ground truth that the specification describes; candidate implementations live in their own repositories.
+
 ## Open questions
 
 Each document ends with its own open questions.
