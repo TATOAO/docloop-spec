@@ -136,7 +136,7 @@ Renaming authors changes the markup layout. The scrubbed copy is therefore scree
 
 ## 10. Public data
 
-Files live in a public dataset repository on Hugging Face, `TATOAO/docloop-data`. Manifests stay in git: corpus manifests in `docloop-ratchet` ([07 §3](07-collaboration.md#3-what-lives-where-and-who-changes-it)). Every file is named by its SHA-256 and verified after download, so the storage can move without any record changing.
+Files live in a public dataset repository on Hugging Face, [`tatoao/docloop-data`](https://huggingface.co/datasets/tatoao/docloop-data). Manifests stay in git: corpus manifests in `docloop-ratchet` ([07 §3](07-collaboration.md#3-what-lives-where-and-who-changes-it)). Every file is named by its SHA-256 and verified after download, so the storage can move without any record changing.
 
 ```
 corpus/<sha256>.docx
