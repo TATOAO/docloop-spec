@@ -44,7 +44,7 @@ The iterator learns from the registry which implementations exist and where to g
 {
   "schema": "docloop.registry/1",
   "implementations": [
-    { "id": "word-win",   "repo": "local:shims/word-win", "ref": "main",               "role": "reference" },
+    { "id": "word-win",   "repo": "github:TATOAO/docloop-spec", "ref": "main", "path": "impls/word-win", "role": "reference" },
     { "id": "lo-bridge",  "repo": "git@…/lo-bridge.git",  "ref": "lo-bridge/v0.1.0",   "role": "candidate" },
     { "id": "press-rs",  "repo": "github:TATOAO/docloop-press","ref": "main",               "role": "candidate" },
     { "id": "loupe-geom", "repo": "github:TATOAO/docloop-loupe","ref": "loupe-geom/v0.2.0",  "path": "geom", "role": "candidate" },
@@ -58,7 +58,8 @@ The iterator learns from the registry which implementations exist and where to g
 }
 ```
 
-- `judges`: comparators used by the gate. They **MUST be pinned to tags**, never to moving branches. Changing a judge is a separate change that needs human approval.
+- `judges`: comparators used by the gate. They **MUST be pinned to tags**, never to moving branches. Changing a judge is a separate change that needs human approval ([07 §5](07-collaboration.md#5-change-classes-and-required-evidence), class J).
+- Every entry's implementation MUST declare `owners` in its manifest.
 - `references`: implementations treated as ground truth.
 
 ## 3. Branch and tag conventions
@@ -69,7 +70,7 @@ Several approaches may coexist in one repository:
 |---|---|
 | Implementation ID | A long-lived approach such as `loupe-geom` or `loupe-vlm`. One repository may hold several IDs, each with its own `docloop.impl.json` (in a subdirectory or on its own long-lived branch, as the repository prefers) |
 | `main` or `impl/<id>` | The current best state of that approach |
-| `exp/<topic>` | Experiment branch, created by an agent or a person, merged or dropped after evaluation |
+| `exp/<operator>/<topic>` | Experiment branch, created by an agent or a person; `<operator>` is the GitHub handle of the accountable person ([07 §6](07-collaboration.md#6-rules-for-agents)). Merged or dropped after evaluation |
 | `<id>/v<x.y.z>` | Release tag |
 | `eval/<run-id>` | Optional; marks the exact commit that took part in a run |
 

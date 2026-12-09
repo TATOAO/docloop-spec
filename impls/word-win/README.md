@@ -41,6 +41,17 @@ powershell -ExecutionPolicy Bypass -File install-task.ps1   # registers and star
 
 The user must be logged on to the desktop for the worker to run.
 
+### Pinning the Word build
+
+The reference host keeps Word at a fixed build (spec 07 §8): Office automatic updates are off through policy (`HKLM\SOFTWARE\Policies\Microsoft\office\16.0\common\officeupdate`: `enableautomaticupdates=0`, `hideenabledisableupdates=1`), Click-to-Run `UpdatesEnabled=False`, and the scheduled task `\Microsoft\Office\Office Automatic Updates 2.0` is disabled. Pinned since 2026-12-09: **16.0.20625.20174**.
+
+Upgrading is a class R change: open a `kind/oracle` issue, then
+
+1. re-enable updates (reverse the three settings above) and update Office;
+2. disable updates again;
+3. restart the `\docloop\word-worker` task, run the checks, re-render the references and invalidate the cache;
+4. update the build named here and in the spec where it cites measurements.
+
 ## Use
 
 ```powershell

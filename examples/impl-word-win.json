@@ -78,6 +78,9 @@
         "windows-arm64"
       ],
       "network": false
-    }
+    },
+    "owners": [
+      "@TATOAO"
+    ]
   }
 }

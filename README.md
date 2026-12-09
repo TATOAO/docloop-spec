@@ -27,7 +27,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 ## Reference platform
 
 - The canonical reference is **Microsoft Word for Windows** (Microsoft 365 channel), at a pinned build. Word for Mac is not a reference.
-- The primary development and evaluation host is a **Windows 11 ARM64** machine (`windows-arm64`). Coding agents, the iterator and all implementations run there. Implementations MAY support other platforms but MUST run on `windows-arm64`.
+- The reference host is a **Windows 11 ARM64** machine (`windows-arm64`) with Word at a pinned build. Official evaluations run there; contributors may develop anywhere and work against published references ([07 §8](07-collaboration.md#8-the-reference-host)). Implementations MAY support other platforms but MUST run on `windows-arm64`.
 - Word only works reliably in an interactive desktop session. SSH sessions and coding agents run outside that session, so the Word reference is exposed through a resident worker in the interactive session (see [03 §4](03-renderer.md#4-additional-obligations-of-a-reference-renderer)).
 
 ## Documents
@@ -40,6 +40,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 | [04-editor.md](04-editor.md) | Editor interface: inspect / apply, operations, tracked editing, Word equivalents |
 | [05-comparator.md](05-comparator.md) | Comparator interface, diff report, redline output, standard metrics, model-assisted comparators |
 | [06-loop.md](06-loop.md) | Corpus manifest, implementation registry, branch and tag conventions, run and gate records |
+| [07-collaboration.md](07-collaboration.md) | Roles, task claiming and handover, change classes and evidence, rules for coding agents, review and merge |
 | [schemas/](schemas/) | JSON Schemas (Draft 2020-12) for all of the above |
 | [ops/catalog.json](ops/catalog.json) | Edit operation catalog with Word VBA equivalents |
 | [examples/](examples/) | Valid and invalid instances used by the checker |
@@ -77,6 +78,10 @@ python tools/check.py
 ```
 
 The checker verifies that every schema is valid, that every valid example in `examples/` passes and every invalid one is rejected, and that every operation in the catalog has a valid argument schema and a VBA template that only uses declared arguments and helpers. Run it after any change. It needs `jsonschema` 4.18 or later.
+
+## Contributing
+
+People and coding agents are both welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md); agents start at [AGENTS.md](AGENTS.md). The rules are in [07-collaboration.md](07-collaboration.md).
 
 ## Reference implementation
 

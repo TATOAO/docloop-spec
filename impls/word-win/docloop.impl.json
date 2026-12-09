@@ -3,16 +3,45 @@
   "id": "word-win",
   "version": "0.1.0",
   "role": "reference",
-  "implements": { "renderer": "1" },
-  "entry": { "run": [".venv/Scripts/word-win.exe"] },
+  "implements": {
+    "renderer": "1"
+  },
+  "entry": {
+    "run": [
+      ".venv/Scripts/word-win.exe"
+    ]
+  },
   "capabilities": {
     "renderer": {
-      "outputs": ["pdf"],
+      "outputs": [
+        "pdf"
+      ],
       "max_layout_level": 0,
-      "views": { "revisions": ["final", "original", "markup"], "markup_modes": ["inline", "balloons"], "comments": true }
+      "views": {
+        "revisions": [
+          "final",
+          "original",
+          "markup"
+        ],
+        "markup_modes": [
+          "inline",
+          "balloons"
+        ],
+        "comments": true
+      }
     }
   },
-  "determinism": { "deterministic": true },
-  "requirements": { "platforms": ["windows-arm64"], "network": false },
-  "license": "Apache-2.0"
+  "determinism": {
+    "deterministic": true
+  },
+  "requirements": {
+    "platforms": [
+      "windows-arm64"
+    ],
+    "network": false
+  },
+  "license": "Apache-2.0",
+  "owners": [
+    "@TATOAO"
+  ]
 }

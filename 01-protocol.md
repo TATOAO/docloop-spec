@@ -30,7 +30,8 @@ Each implementation provides `docloop.impl.json` (schema: [schemas/impl.schema.j
     "network": false,
     "models": [{ "name": "example-vl-2b", "sha256": "…" }]
   },
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "owners": ["@example-owner"]
 }
 ```
 
@@ -39,6 +40,7 @@ Each implementation provides `docloop.impl.json` (schema: [schemas/impl.schema.j
 - `implements`: map from interface name to major version.
 - `capabilities`: per interface; fields are defined in each interface document.
 - `determinism`: whether identical input yields byte-identical output. Non-deterministic implementations MUST accept `seed`.
+- `owners`: GitHub handles of the people who review and merge changes to this implementation ([07 §2](07-collaboration.md#2-roles)). OPTIONAL in the schema, REQUIRED for an entry in the registry.
 - `entry`: argument vectors, executed directly without a shell. Relative executables and paths are resolved against the directory that holds the manifest.
 
 ## 2. Invocation
