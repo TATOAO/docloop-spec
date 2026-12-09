@@ -1,0 +1,66 @@
+{
+  "$schema_ref": "loop.schema.json#/$defs/Run",
+  "valid": true,
+  "instance": {
+    "schema": "docloop.run/1",
+    "id": "run-2026-12-09-0003",
+    "kind": "render",
+    "corpus": {
+      "id": "public-zh-en-2026q4",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "reference": {
+      "impl": "word-win",
+      "commit": "abcdef1",
+      "build": "16.0.20625.20174"
+    },
+    "subject": {
+      "impl": "galley-rs",
+      "commit": "9f2c1e0"
+    },
+    "judges": [
+      {
+        "impl": "loupe-geom",
+        "commit": "1234567"
+      }
+    ],
+    "fontset": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    "cases": [
+      {
+        "case": "section508-word-baseline",
+        "split": "train",
+        "status": "ok",
+        "metrics": {
+          "loupe-geom": {
+            "line_break_agreement": 0.912,
+            "page_count_delta": 1
+          }
+        },
+        "first_divergence": {
+          "kind": "layout.line_break",
+          "features": [
+            "w:jc"
+          ],
+          "anchor": {
+            "story": "word/document.xml",
+            "path": "/body/p[31]",
+            "offset": 58
+          }
+        },
+        "warnings": [
+          {
+            "code": "unsupported_feature",
+            "feature": "w:framePr",
+            "count": 3
+          }
+        ],
+        "artifacts": "runs/run-2026-12-09-0003/section508-word-baseline/"
+      }
+    ],
+    "summary": {
+      "train": {
+        "line_break_agreement": 0.874
+      }
+    }
+  }
+}

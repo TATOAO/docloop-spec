@@ -1,0 +1,83 @@
+{
+  "$schema_ref": "layout.schema.json",
+  "valid": true,
+  "instance": {
+    "schema": "docloop.layout/1",
+    "level": 3,
+    "unit": "pt",
+    "origin": "top-left",
+    "document_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "fonts": {
+      "f0": {
+        "family": "SimSun",
+        "postscript": "SimSun",
+        "file_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    "pages": [
+      {
+        "index": 0,
+        "width": 595.3,
+        "height": 841.9,
+        "section": 0,
+        "lines": [
+          {
+            "bbox": [
+              90.0,
+              72.0,
+              505.3,
+              87.6
+            ],
+            "baseline": 84.1,
+            "text": "第一章 总则",
+            "start": {
+              "story": "word/document.xml",
+              "path": "/body/p[0]",
+              "offset": 0
+            },
+            "end": {
+              "story": "word/document.xml",
+              "path": "/body/p[0]",
+              "offset": 6
+            },
+            "glyphs": [
+              {
+                "c": "第",
+                "x": 90.0,
+                "y": 84.1,
+                "w": 15.75,
+                "font": "f0",
+                "size": 15.75,
+                "src": {
+                  "story": "word/document.xml",
+                  "path": "/body/p[0]",
+                  "offset": 0
+                }
+              }
+            ]
+          }
+        ],
+        "objects": [
+          {
+            "kind": "image",
+            "bbox": [
+              90,
+              120,
+              300,
+              260
+            ],
+            "src": {
+              "story": "word/document.xml",
+              "path": "/body/p[2]",
+              "offset": 0
+            }
+          }
+        ]
+      }
+    ],
+    "view": {
+      "revisions": "final",
+      "comments": false
+    }
+  }
+}

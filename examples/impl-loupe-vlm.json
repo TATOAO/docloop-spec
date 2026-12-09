@@ -1,0 +1,64 @@
+{
+  "$schema_ref": "impl.schema.json",
+  "valid": true,
+  "instance": {
+    "schema": "docloop.impl/1",
+    "id": "loupe-vlm",
+    "version": "0.1.0",
+    "role": "candidate",
+    "implements": {
+      "comparator": "1"
+    },
+    "entry": {
+      "run": [
+        "python",
+        "-m",
+        "loupe_vlm",
+        "run"
+      ],
+      "serve": [
+        "python",
+        "-m",
+        "loupe_vlm",
+        "serve"
+      ]
+    },
+    "capabilities": {
+      "comparator": {
+        "modes": [
+          "render"
+        ],
+        "inputs": [
+          "render_bundle"
+        ],
+        "metrics": [
+          "page_count_delta",
+          "visual_region_count",
+          "x-loupe-vlm.semantic_score"
+        ],
+        "outputs": [
+          "report.json",
+          "index.html"
+        ]
+      }
+    },
+    "determinism": {
+      "deterministic": false,
+      "seeded": true
+    },
+    "requirements": {
+      "platforms": [
+        "windows-arm64"
+      ],
+      "gpu": "optional",
+      "network": false,
+      "models": [
+        {
+          "name": "example-vl-2b",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ]
+    },
+    "license": "Apache-2.0"
+  }
+}

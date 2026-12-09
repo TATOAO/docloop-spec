@@ -1,0 +1,20 @@
+{
+  "$schema_ref": "loop.schema.json#/$defs/Gate",
+  "valid": true,
+  "instance": {
+    "schema": "docloop.gate/1",
+    "baseline": "run-2026-12-09-0002",
+    "candidate": "run-2026-12-09-0003",
+    "policy": {
+      "id": "default",
+      "version": "1"
+    },
+    "decision": "accept",
+    "reasons": [
+      "line_break_agreement(train) 0.861 -> 0.874"
+    ],
+    "regressions": [],
+    "decided_by": "policy",
+    "decided_at": "2026-12-09T04:00:00Z"
+  }
+}

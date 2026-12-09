@@ -1,0 +1,17 @@
+{
+  "$schema_ref": "loop.schema.json#/$defs/Corpus",
+  "valid": false,
+  "instance": {
+    "schema": "docloop.corpus/1",
+    "id": "c",
+    "cases": [
+      {
+        "id": "x",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "redistributable": true,
+        "split": "regression",
+        "origin": "reduced"
+      }
+    ]
+  }
+}

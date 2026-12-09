@@ -1,0 +1,7 @@
+{
+  "$schema_ref": "common.schema.json#/$defs/RenderView",
+  "valid": false,
+  "instance": {
+    "revisions": "markup"
+  }
+}

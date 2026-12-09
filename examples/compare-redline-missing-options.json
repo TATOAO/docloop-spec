@@ -1,0 +1,23 @@
+{
+  "$schema_ref": "diff.schema.json#/$defs/CompareParams",
+  "valid": false,
+  "instance": {
+    "mode": "content",
+    "left": {
+      "kind": "docx",
+      "document": {
+        "path": "v1.docx"
+      }
+    },
+    "right": {
+      "kind": "docx",
+      "document": {
+        "path": "v2.docx"
+      }
+    },
+    "outputs": [
+      "report.json",
+      "redline.docx"
+    ]
+  }
+}

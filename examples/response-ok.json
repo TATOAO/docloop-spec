@@ -1,0 +1,38 @@
+{
+  "$schema_ref": "common.schema.json#/$defs/Response",
+  "valid": true,
+  "instance": {
+    "schema": "docloop.response/1",
+    "id": "c0a3",
+    "status": "ok",
+    "result": {},
+    "warnings": [
+      {
+        "code": "unsupported_feature",
+        "feature": "w:framePr",
+        "count": 3,
+        "first_anchor": {
+          "story": "word/document.xml",
+          "path": "/body/p[41]",
+          "offset": 0
+        }
+      }
+    ],
+    "error": null,
+    "provenance": {
+      "impl": "galley-rs",
+      "version": "0.3.1",
+      "commit": "9f2c1e0",
+      "interface": "renderer/1",
+      "host": {
+        "platform": "macos-arm64"
+      },
+      "fontset": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "inputs": {
+        "document": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "started_at": "2026-12-09T03:12:00Z",
+      "duration_ms": 842
+    }
+  }
+}

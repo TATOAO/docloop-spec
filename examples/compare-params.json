@@ -1,0 +1,41 @@
+{
+  "$schema_ref": "diff.schema.json#/$defs/CompareParams",
+  "valid": true,
+  "instance": {
+    "mode": "render",
+    "left": {
+      "kind": "render_bundle",
+      "pdf": {
+        "path": "ref/document.pdf",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "layout": {
+        "path": "ref/layout.json",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "document": {
+        "path": "in.docx",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    "right": {
+      "kind": "render_bundle",
+      "pdf": {
+        "path": "cand/document.pdf",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    "metrics": [
+      "page_count_delta",
+      "line_break_agreement",
+      "glyph_offset_pt"
+    ],
+    "outputs": [
+      "report.json",
+      "index.html"
+    ],
+    "tolerance": {
+      "position_pt": 0.5
+    }
+  }
+}

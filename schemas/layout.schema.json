@@ -1,0 +1,330 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docloop.invalid/schemas/layout.schema.json",
+  "title": "Layout IR (layout.json)",
+  "type": "object",
+  "required": [
+    "schema",
+    "level",
+    "unit",
+    "origin",
+    "document_sha256",
+    "pages",
+    "view"
+  ],
+  "properties": {
+    "schema": {
+      "const": "docloop.layout/1"
+    },
+    "level": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+    },
+    "unit": {
+      "const": "pt"
+    },
+    "origin": {
+      "const": "top-left"
+    },
+    "document_sha256": {
+      "$ref": "common.schema.json#/$defs/Sha256"
+    },
+    "fonts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "family"
+        ],
+        "properties": {
+          "family": {
+            "type": "string"
+          },
+          "postscript": {
+            "type": "string"
+          },
+          "file_sha256": {
+            "$ref": "common.schema.json#/$defs/Sha256"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "pages": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Page"
+      }
+    },
+    "view": {
+      "$ref": "common.schema.json#/$defs/RenderView"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "level": {
+            "minimum": 2
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "fonts"
+        ],
+        "properties": {
+          "pages": {
+            "items": {
+              "properties": {
+                "lines": {
+                  "items": {
+                    "required": [
+                      "glyphs"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "level": {
+            "const": 3
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "pages": {
+            "items": {
+              "required": [
+                "objects"
+              ],
+              "properties": {
+                "lines": {
+                  "items": {
+                    "properties": {
+                      "glyphs": {
+                        "items": {
+                          "required": [
+                            "src"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "patternProperties": {
+    "^x-": {}
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "Page": {
+      "type": "object",
+      "required": [
+        "index",
+        "width",
+        "height",
+        "lines"
+      ],
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "section": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Line"
+          }
+        },
+        "objects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Object"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "Line": {
+      "type": "object",
+      "required": [
+        "bbox",
+        "baseline",
+        "text",
+        "start",
+        "end"
+      ],
+      "properties": {
+        "bbox": {
+          "$ref": "common.schema.json#/$defs/BBox"
+        },
+        "baseline": {
+          "type": "number"
+        },
+        "text": {
+          "type": "string"
+        },
+        "start": {
+          "$ref": "common.schema.json#/$defs/Anchor"
+        },
+        "end": {
+          "$ref": "common.schema.json#/$defs/Anchor"
+        },
+        "glyphs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Glyph"
+          }
+        },
+        "region": {
+          "enum": [
+            "body",
+            "markup_pane"
+          ],
+          "default": "body"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Glyph": {
+      "type": "object",
+      "required": [
+        "c",
+        "x",
+        "y",
+        "w",
+        "font",
+        "size"
+      ],
+      "properties": {
+        "c": {
+          "type": "string"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "w": {
+          "type": "number"
+        },
+        "font": {
+          "type": "string"
+        },
+        "size": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "gid": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "src": {
+          "$ref": "common.schema.json#/$defs/Anchor"
+        },
+        "rev": {
+          "type": "object",
+          "required": [
+            "id",
+            "type"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "type": {
+              "$ref": "common.schema.json#/$defs/RevisionType"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "Object": {
+      "type": "object",
+      "required": [
+        "kind",
+        "bbox"
+      ],
+      "properties": {
+        "kind": {
+          "anyOf": [
+            {
+              "enum": [
+                "image",
+                "shape",
+                "chart",
+                "table_border",
+                "shading",
+                "underline",
+                "strikethrough",
+                "field_shading",
+                "change_bar",
+                "balloon",
+                "comment_mark"
+              ]
+            },
+            {
+              "$ref": "common.schema.json#/$defs/ExtKey"
+            }
+          ]
+        },
+        "bbox": {
+          "$ref": "common.schema.json#/$defs/BBox"
+        },
+        "src": {
+          "$ref": "common.schema.json#/$defs/Anchor"
+        },
+        "block": {
+          "$ref": "common.schema.json#/$defs/BlockTarget"
+        },
+        "rev": {
+          "type": "object",
+          "required": [
+            "id",
+            "type"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "type": {
+              "$ref": "common.schema.json#/$defs/RevisionType"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

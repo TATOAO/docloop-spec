@@ -1,0 +1,15 @@
+{
+  "$schema_ref": "common.schema.json#/$defs/Response",
+  "valid": false,
+  "instance": {
+    "schema": "docloop.response/1",
+    "id": "c0a3",
+    "status": "error",
+    "error": null,
+    "provenance": {
+      "impl": "x",
+      "version": "0",
+      "interface": "renderer/1"
+    }
+  }
+}

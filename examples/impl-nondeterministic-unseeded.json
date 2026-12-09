@@ -1,0 +1,32 @@
+{
+  "$schema_ref": "impl.schema.json",
+  "valid": false,
+  "instance": {
+    "schema": "docloop.impl/1",
+    "id": "bad",
+    "version": "0",
+    "role": "candidate",
+    "implements": {
+      "comparator": "1"
+    },
+    "entry": {
+      "run": [
+        "x"
+      ]
+    },
+    "capabilities": {
+      "comparator": {
+        "modes": [
+          "render"
+        ],
+        "metrics": [],
+        "outputs": [
+          "report.json"
+        ]
+      }
+    },
+    "determinism": {
+      "deterministic": false
+    }
+  }
+}

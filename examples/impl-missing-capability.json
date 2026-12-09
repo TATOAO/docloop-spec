@@ -1,0 +1,22 @@
+{
+  "$schema_ref": "impl.schema.json",
+  "valid": false,
+  "instance": {
+    "schema": "docloop.impl/1",
+    "id": "bad",
+    "version": "0",
+    "role": "candidate",
+    "implements": {
+      "renderer": "1"
+    },
+    "entry": {
+      "run": [
+        "x"
+      ]
+    },
+    "capabilities": {},
+    "determinism": {
+      "deterministic": true
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "$schema_ref": "render.schema.json#/$defs/RenderParams",
+  "valid": true,
+  "instance": {
+    "document": {
+      "path": "in/report.docx",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "fontset": {
+      "path": "fonts/win11-2026-12",
+      "id": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "outputs": [
+      "pdf",
+      "layout",
+      "png"
+    ],
+    "layout_level": 2,
+    "dpi": 96,
+    "pages": null,
+    "options": {
+      "x-galley-rs.debug_boxes": true
+    },
+    "view": {
+      "revisions": "markup",
+      "markup_mode": "inline",
+      "comments": false
+    }
+  }
+}

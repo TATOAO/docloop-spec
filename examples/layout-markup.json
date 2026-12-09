@@ -1,0 +1,110 @@
+{
+  "$schema_ref": "layout.schema.json",
+  "valid": true,
+  "instance": {
+    "schema": "docloop.layout/1",
+    "level": 3,
+    "unit": "pt",
+    "origin": "top-left",
+    "document_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "view": {
+      "revisions": "markup",
+      "markup_mode": "inline",
+      "comments": false
+    },
+    "fonts": {
+      "f0": {
+        "family": "Aptos"
+      }
+    },
+    "pages": [
+      {
+        "index": 0,
+        "width": 612,
+        "height": 792,
+        "lines": [
+          {
+            "bbox": [
+              72,
+              72,
+              540,
+              86
+            ],
+            "baseline": 83,
+            "text": "Annual report 20252026",
+            "start": {
+              "story": "word/document.xml",
+              "path": "/body/p[0]",
+              "offset": 0
+            },
+            "end": {
+              "story": "word/document.xml",
+              "path": "/body/p[0]",
+              "offset": 22
+            },
+            "glyphs": [
+              {
+                "c": "2",
+                "x": 160.1,
+                "y": 83,
+                "w": 6.1,
+                "font": "f0",
+                "size": 11,
+                "src": {
+                  "story": "word/document.xml",
+                  "path": "/body/p[0]",
+                  "offset": 14
+                },
+                "rev": {
+                  "id": "3",
+                  "type": "del"
+                }
+              },
+              {
+                "c": "2",
+                "x": 184.5,
+                "y": 83,
+                "w": 6.1,
+                "font": "f0",
+                "size": 11,
+                "src": {
+                  "story": "word/document.xml",
+                  "path": "/body/p[0]",
+                  "offset": 18
+                },
+                "rev": {
+                  "id": "4",
+                  "type": "ins"
+                }
+              }
+            ]
+          }
+        ],
+        "objects": [
+          {
+            "kind": "strikethrough",
+            "bbox": [
+              160.1,
+              79,
+              184.5,
+              80
+            ],
+            "rev": {
+              "id": "3",
+              "type": "del"
+            }
+          },
+          {
+            "kind": "change_bar",
+            "bbox": [
+              60,
+              72,
+              61,
+              86
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

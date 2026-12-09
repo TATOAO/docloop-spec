@@ -1,0 +1,451 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docloop.invalid/schemas/loop.schema.json",
+  "title": "Loop records: corpus, registry, run, gate",
+  "$defs": {
+    "Corpus": {
+      "type": "object",
+      "required": [
+        "schema",
+        "id",
+        "cases"
+      ],
+      "properties": {
+        "schema": {
+          "const": "docloop.corpus/1"
+        },
+        "id": {
+          "type": "string"
+        },
+        "cases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "sha256",
+              "split",
+              "origin",
+              "redistributable"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9._-]+$"
+              },
+              "sha256": {
+                "$ref": "common.schema.json#/$defs/Sha256"
+              },
+              "source": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string"
+                  },
+                  "retrieved_at": {
+                    "type": "string"
+                  }
+                }
+              },
+              "license": {
+                "type": "string"
+              },
+              "redistributable": {
+                "type": "boolean"
+              },
+              "split": {
+                "enum": [
+                  "train",
+                  "heldout",
+                  "regression"
+                ]
+              },
+              "language": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "features": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "origin": {
+                "enum": [
+                  "collected",
+                  "synthesized",
+                  "reduced"
+                ]
+              },
+              "reduced_from": {
+                "type": "string"
+              },
+              "ops": {
+                "type": "array",
+                "items": {
+                  "$ref": "edit.schema.json#/$defs/Op"
+                }
+              },
+              "views": {
+                "type": "array",
+                "items": {
+                  "$ref": "common.schema.json#/$defs/RenderView"
+                },
+                "minItems": 1
+              }
+            },
+            "if": {
+              "properties": {
+                "origin": {
+                  "const": "reduced"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "reduced_from"
+              ]
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "ImplRef": {
+      "type": "object",
+      "required": [
+        "impl",
+        "commit"
+      ],
+      "properties": {
+        "impl": {
+          "$ref": "common.schema.json#/$defs/ImplId"
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{7,64}$"
+        },
+        "build": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Registry": {
+      "type": "object",
+      "required": [
+        "schema",
+        "implementations",
+        "judges",
+        "references"
+      ],
+      "properties": {
+        "schema": {
+          "const": "docloop.registry/1"
+        },
+        "implementations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "repo",
+              "ref",
+              "role"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "common.schema.json#/$defs/ImplId"
+              },
+              "repo": {
+                "type": "string"
+              },
+              "ref": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string",
+                "description": "Subdirectory holding docloop.impl.json, if not the repo root."
+              },
+              "role": {
+                "enum": [
+                  "candidate",
+                  "reference"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "judges": {
+          "type": "object",
+          "properties": {
+            "render": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]+@.+$"
+              },
+              "minItems": 1
+            },
+            "edit": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]+@.+$"
+              },
+              "minItems": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        "references": {
+          "type": "object",
+          "properties": {
+            "render": {
+              "$ref": "common.schema.json#/$defs/ImplId"
+            },
+            "edit": {
+              "$ref": "common.schema.json#/$defs/ImplId"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "Run": {
+      "type": "object",
+      "required": [
+        "schema",
+        "id",
+        "kind",
+        "corpus",
+        "reference",
+        "subject",
+        "judges",
+        "cases",
+        "summary"
+      ],
+      "properties": {
+        "schema": {
+          "const": "docloop.run/1"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "render",
+            "edit"
+          ]
+        },
+        "corpus": {
+          "type": "object",
+          "required": [
+            "id",
+            "sha256"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "sha256": {
+              "$ref": "common.schema.json#/$defs/Sha256"
+            }
+          },
+          "additionalProperties": false
+        },
+        "reference": {
+          "$ref": "#/$defs/ImplRef"
+        },
+        "subject": {
+          "$ref": "#/$defs/ImplRef"
+        },
+        "judges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ImplRef"
+          },
+          "minItems": 1
+        },
+        "fontset": {
+          "$ref": "common.schema.json#/$defs/PrefixedSha256"
+        },
+        "cases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "case",
+              "split",
+              "status"
+            ],
+            "properties": {
+              "case": {
+                "type": "string"
+              },
+              "split": {
+                "enum": [
+                  "train",
+                  "heldout",
+                  "regression"
+                ]
+              },
+              "status": {
+                "enum": [
+                  "ok",
+                  "partial",
+                  "error"
+                ]
+              },
+              "metrics": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "number"
+                  }
+                }
+              },
+              "first_divergence": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "kind": {
+                    "$ref": "diff.schema.json#/$defs/DiffKind"
+                  },
+                  "features": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "anchor": {
+                    "$ref": "common.schema.json#/$defs/Anchor"
+                  }
+                }
+              },
+              "warnings": {
+                "type": "array",
+                "items": {
+                  "$ref": "common.schema.json#/$defs/Warning"
+                }
+              },
+              "error": {
+                "$ref": "common.schema.json#/$defs/Error"
+              },
+              "artifacts": {
+                "type": "string"
+              },
+              "view": {
+                "$ref": "common.schema.json#/$defs/RenderView"
+              },
+              "tracked": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "summary": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Gate": {
+      "type": "object",
+      "required": [
+        "schema",
+        "baseline",
+        "candidate",
+        "policy",
+        "decision",
+        "reasons",
+        "decided_by",
+        "decided_at"
+      ],
+      "properties": {
+        "schema": {
+          "const": "docloop.gate/1"
+        },
+        "baseline": {
+          "type": "string"
+        },
+        "candidate": {
+          "type": "string"
+        },
+        "policy": {
+          "type": "object",
+          "required": [
+            "id",
+            "version"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "decision": {
+          "enum": [
+            "accept",
+            "reject"
+          ]
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "regressions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "case",
+              "metric",
+              "before",
+              "after"
+            ],
+            "properties": {
+              "case": {
+                "type": "string"
+              },
+              "metric": {
+                "type": "string"
+              },
+              "before": {
+                "type": "number"
+              },
+              "after": {
+                "type": "number"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "decided_by": {
+          "type": "string",
+          "pattern": "^(policy|human:.+)$"
+        },
+        "decided_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

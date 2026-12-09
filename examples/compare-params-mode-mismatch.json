@@ -1,0 +1,19 @@
+{
+  "$schema_ref": "diff.schema.json#/$defs/CompareParams",
+  "valid": false,
+  "instance": {
+    "mode": "render",
+    "left": {
+      "kind": "docx",
+      "document": {
+        "path": "a.docx"
+      }
+    },
+    "right": {
+      "kind": "docx",
+      "document": {
+        "path": "b.docx"
+      }
+    }
+  }
+}

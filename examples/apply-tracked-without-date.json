@@ -1,0 +1,21 @@
+{
+  "$schema_ref": "edit.schema.json#/$defs/ApplyParams",
+  "valid": false,
+  "instance": {
+    "document": {
+      "path": "in.docx"
+    },
+    "output": "out.docx",
+    "track": {
+      "author": "agent:docloop"
+    },
+    "ops": [
+      {
+        "op": "text.delete",
+        "target": {
+          "find": "x"
+        }
+      }
+    ]
+  }
+}

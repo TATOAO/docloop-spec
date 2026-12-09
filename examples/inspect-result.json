@@ -1,0 +1,51 @@
+{
+  "$schema_ref": "edit.schema.json#/$defs/InspectResult",
+  "valid": true,
+  "instance": {
+    "stories": [
+      {
+        "story": "word/document.xml",
+        "blocks": [
+          {
+            "type": "p",
+            "path": "/body/p[0]",
+            "pid": "1A2B3C4D",
+            "style": "Heading1",
+            "text": "第一章 总则",
+            "runs": [
+              {
+                "start": 0,
+                "end": 3,
+                "char": {
+                  "bold": true
+                }
+              }
+            ]
+          },
+          {
+            "type": "tbl",
+            "path": "/body/tbl[0]",
+            "rows": 3,
+            "cols": 4
+          }
+        ]
+      },
+      {
+        "story": "word/footnotes.xml#3",
+        "blocks": [
+          {
+            "type": "p",
+            "path": "/p[0]",
+            "text": "注释"
+          }
+        ]
+      }
+    ],
+    "sections": [
+      {
+        "index": 0,
+        "page_width_pt": 595.3
+      }
+    ]
+  }
+}

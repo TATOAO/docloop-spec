@@ -1,0 +1,18 @@
+{
+  "$schema_ref": "common.schema.json#/$defs/Request",
+  "valid": true,
+  "instance": {
+    "schema": "docloop.request/1",
+    "id": "c0a3",
+    "interface": "renderer",
+    "method": "render",
+    "deadline_ms": 120000,
+    "seed": 0,
+    "params": {
+      "document": {
+        "path": "in/report.docx",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    }
+  }
+}

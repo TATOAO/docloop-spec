@@ -1,0 +1,65 @@
+{
+  "$schema_ref": "edit.schema.json#/$defs/ApplyParams",
+  "valid": true,
+  "instance": {
+    "document": {
+      "path": "in/report.docx",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "output": "out.docx",
+    "atomic": true,
+    "dry_run": false,
+    "ops": [
+      {
+        "op": "text.replace",
+        "target": {
+          "find": "2025 年",
+          "occurrence": 1
+        },
+        "args": {
+          "text": "2026 年"
+        },
+        "expect": {
+          "text": "2025 年"
+        }
+      },
+      {
+        "op": "char.set",
+        "target": {
+          "story": "word/document.xml",
+          "path": "/body/p[0]",
+          "start": 0,
+          "end": 3
+        },
+        "args": {
+          "bold": true,
+          "color": "C00000"
+        }
+      },
+      {
+        "op": "table.insert",
+        "target": {
+          "story": "word/document.xml",
+          "pid": "1A2B3C4D"
+        },
+        "args": {
+          "position": "after",
+          "rows": 2,
+          "cols": 2
+        }
+      },
+      {
+        "op": "section.set",
+        "target": null,
+        "args": {
+          "section": 0,
+          "orientation": "landscape"
+        }
+      },
+      {
+        "op": "x-galley-rs.normalize_runs",
+        "target": null
+      }
+    ]
+  }
+}

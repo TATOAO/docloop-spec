@@ -1,0 +1,21 @@
+{
+  "$schema_ref": "render.schema.json#/$defs/RenderResult",
+  "valid": true,
+  "instance": {
+    "pdf": {
+      "path": "document.pdf",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "layout": {
+      "path": "layout.json",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "level": 1
+    },
+    "page_count": 3,
+    "view": {
+      "revisions": "markup",
+      "markup_mode": "balloons",
+      "comments": true
+    }
+  }
+}

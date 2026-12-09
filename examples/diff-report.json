@@ -1,0 +1,119 @@
+{
+  "$schema_ref": "diff.schema.json#/$defs/Report",
+  "valid": true,
+  "instance": {
+    "schema": "docloop.diff/1",
+    "mode": "render",
+    "left": {
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "page_count": 12
+    },
+    "right": {
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "page_count": 13
+    },
+    "metrics": {
+      "page_count_delta": {
+        "value": 1
+      },
+      "line_break_agreement": {
+        "value": 0.912,
+        "n": 418
+      },
+      "glyph_offset_pt": {
+        "value": 0.21,
+        "p95": 1.8,
+        "max": 14.0,
+        "n": 15022
+      },
+      "x-loupe-vlm.semantic_score": {
+        "value": 0.97
+      }
+    },
+    "first_divergence": "d0",
+    "diffs": [
+      {
+        "id": "d0",
+        "kind": "layout.line_break",
+        "level": 2,
+        "severity": 0.6,
+        "confidence": 1.0,
+        "root_cause": true,
+        "left": {
+          "page": 2,
+          "bbox": [
+            90,
+            300,
+            505,
+            316
+          ],
+          "anchor": {
+            "story": "word/document.xml",
+            "path": "/body/p[31]",
+            "offset": 58
+          }
+        },
+        "right": {
+          "page": 2,
+          "bbox": [
+            90,
+            300,
+            505,
+            316
+          ],
+          "anchor": {
+            "story": "word/document.xml",
+            "path": "/body/p[31]",
+            "offset": 57
+          }
+        },
+        "message": "line starts one character earlier",
+        "features": [
+          "w:jc",
+          "x-loupe.cjk-punct-compress"
+        ]
+      },
+      {
+        "id": "d1",
+        "kind": "layout.page_break",
+        "level": 1,
+        "severity": 0.9,
+        "confidence": 1.0,
+        "root_cause": false,
+        "caused_by": "d0"
+      },
+      {
+        "id": "d2",
+        "kind": "visual.region",
+        "level": 4,
+        "severity": 0.3,
+        "confidence": 0.71,
+        "left": {
+          "page": 5,
+          "bbox": [
+            100,
+            400,
+            300,
+            500
+          ]
+        },
+        "right": {
+          "page": 5,
+          "bbox": [
+            100,
+            400,
+            300,
+            500
+          ]
+        },
+        "evidence": {
+          "model_output": "border thickness differs"
+        }
+      }
+    ],
+    "view": {
+      "revisions": "final",
+      "comments": false
+    }
+  }
+}

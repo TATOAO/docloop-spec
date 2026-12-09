@@ -1,0 +1,36 @@
+{
+  "$schema_ref": "edit.schema.json#/$defs/ApplyParams",
+  "valid": true,
+  "instance": {
+    "document": {
+      "path": "in.docx"
+    },
+    "output": "out.docx",
+    "track": {
+      "author": "agent:docloop",
+      "date": "2026-12-09T08:00:00Z"
+    },
+    "ops": [
+      {
+        "op": "text.replace",
+        "target": {
+          "find": "2025",
+          "view": "final"
+        },
+        "args": {
+          "text": "2026"
+        },
+        "expect": {
+          "text": "2025"
+        }
+      },
+      {
+        "op": "revision.accept_id",
+        "target": null,
+        "args": {
+          "id": "3"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "$schema_ref": "loop.schema.json#/$defs/Corpus",
+  "valid": true,
+  "instance": {
+    "schema": "docloop.corpus/1",
+    "id": "public-zh-en-2026q4",
+    "cases": [
+      {
+        "id": "section508-word-baseline",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "source": {
+          "url": "https://www.section508.gov/",
+          "retrieved_at": "2026-12-08"
+        },
+        "license": "public-domain-us-gov",
+        "redistributable": true,
+        "split": "train",
+        "language": [
+          "en"
+        ],
+        "features": [
+          "w:tbl",
+          "w:numPr"
+        ],
+        "origin": "collected",
+        "views": [
+          {
+            "revisions": "final"
+          },
+          {
+            "revisions": "markup",
+            "markup_mode": "inline"
+          }
+        ]
+      },
+      {
+        "id": "section508-word-baseline.r1",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "redistributable": true,
+        "split": "regression",
+        "origin": "reduced",
+        "reduced_from": "section508-word-baseline",
+        "features": [
+          "w:tbl"
+        ]
+      }
+    ]
+  }
+}

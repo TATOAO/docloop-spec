@@ -1,0 +1,22 @@
+{
+  "$schema_ref": "edit.schema.json#/$defs/ApplyParams",
+  "valid": false,
+  "instance": {
+    "document": {
+      "path": "a.docx"
+    },
+    "output": "b.docx",
+    "ops": [
+      {
+        "op": "text.insert",
+        "target": {
+          "story": "word/document.xml",
+          "offset": 3
+        },
+        "args": {
+          "text": "x"
+        }
+      }
+    ]
+  }
+}

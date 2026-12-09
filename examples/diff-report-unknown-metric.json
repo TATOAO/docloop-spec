@@ -1,0 +1,20 @@
+{
+  "$schema_ref": "diff.schema.json#/$defs/Report",
+  "valid": false,
+  "instance": {
+    "schema": "docloop.diff/1",
+    "mode": "render",
+    "left": {
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "right": {
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "metrics": {
+      "my_score": {
+        "value": 1
+      }
+    },
+    "diffs": []
+  }
+}

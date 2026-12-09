@@ -1,0 +1,18 @@
+{
+  "$schema_ref": "render.schema.json#/$defs/RenderParams",
+  "valid": false,
+  "instance": {
+    "document": {
+      "path": "a.docx"
+    },
+    "fontset": {
+      "id": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "outputs": [
+      "pdf"
+    ],
+    "options": {
+      "debug": true
+    }
+  }
+}

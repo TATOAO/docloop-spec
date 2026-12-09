@@ -1,0 +1,40 @@
+{
+  "$schema_ref": "loop.schema.json#/$defs/Registry",
+  "valid": true,
+  "instance": {
+    "schema": "docloop.registry/1",
+    "implementations": [
+      {
+        "id": "word-win",
+        "repo": "local:shims/word-win",
+        "ref": "main",
+        "role": "reference"
+      },
+      {
+        "id": "lo-bridge",
+        "repo": "git@example.invalid:lo-bridge.git",
+        "ref": "lo-bridge/v0.1.0",
+        "role": "candidate"
+      },
+      {
+        "id": "loupe-vlm",
+        "repo": "git@example.invalid:loupe.git",
+        "ref": "exp/vlm-qwen",
+        "path": "vlm",
+        "role": "candidate"
+      }
+    ],
+    "judges": {
+      "render": [
+        "loupe-geom@loupe-geom/v0.2.0"
+      ],
+      "edit": [
+        "loupe-geom@loupe-geom/v0.2.0"
+      ]
+    },
+    "references": {
+      "render": "word-win",
+      "edit": "word-win"
+    }
+  }
+}

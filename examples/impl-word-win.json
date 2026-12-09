@@ -1,0 +1,83 @@
+{
+  "$schema_ref": "impl.schema.json",
+  "valid": true,
+  "instance": {
+    "schema": "docloop.impl/1",
+    "id": "word-win",
+    "version": "0.1.0",
+    "role": "reference",
+    "implements": {
+      "renderer": "1",
+      "editor": "1"
+    },
+    "entry": {
+      "run": [
+        "python",
+        "-m",
+        "word_shim",
+        "run"
+      ],
+      "serve": [
+        "python",
+        "-m",
+        "word_shim",
+        "serve"
+      ]
+    },
+    "capabilities": {
+      "renderer": {
+        "outputs": [
+          "pdf",
+          "layout"
+        ],
+        "max_layout_level": 1,
+        "views": {
+          "revisions": [
+            "final",
+            "original",
+            "markup"
+          ],
+          "markup_modes": [
+            "inline",
+            "balloons"
+          ],
+          "comments": true
+        }
+      },
+      "editor": {
+        "catalog_version": "0.1",
+        "ops": [
+          "text.*",
+          "char.*",
+          "para.*",
+          "table.*"
+        ],
+        "selectors": [
+          "anchor",
+          "range",
+          "block",
+          "find"
+        ],
+        "detail": [
+          "outline",
+          "text"
+        ],
+        "tracked": true,
+        "views": [
+          "canonical",
+          "final",
+          "original"
+        ]
+      }
+    },
+    "determinism": {
+      "deterministic": true
+    },
+    "requirements": {
+      "platforms": [
+        "windows-arm64"
+      ],
+      "network": false
+    }
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "$schema_ref": "edit.schema.json#/$defs/InspectResult",
+  "valid": true,
+  "instance": {
+    "stories": [
+      {
+        "story": "word/document.xml",
+        "blocks": [
+          {
+            "type": "p",
+            "path": "/body/p[0]",
+            "pid": "1A2B3C4D",
+            "style": "Heading1",
+            "text": "Annual report 2026",
+            "revisions": [
+              {
+                "id": "3",
+                "type": "del",
+                "start": 14,
+                "end": 18,
+                "author": "Reviewer",
+                "date": "2026-12-01T10:00:00Z"
+              },
+              {
+                "id": "4",
+                "type": "ins",
+                "start": 18,
+                "end": 22,
+                "author": "Reviewer",
+                "date": "2026-12-01T10:00:00Z"
+              }
+            ],
+            "map": [
+              [
+                0,
+                0,
+                14
+              ],
+              [
+                14,
+                18,
+                4
+              ]
+            ]
+          }
+        ]
+      }
+    ],
+    "settings": {
+      "track_revisions": true
+    }
+  }
+}
