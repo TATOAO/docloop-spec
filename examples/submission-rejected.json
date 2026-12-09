@@ -1,0 +1,34 @@
+{
+  "$schema_ref": "intake.schema.json#/$defs/Submission",
+  "valid": true,
+  "instance": {
+    "schema": "docloop.submission/1",
+    "id": "sub-20261209-c0ffee00",
+    "received_at": "2026-12-09T12:00:00Z",
+    "channel": "report",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "size": 20480,
+    "consent": {
+      "level": "private",
+      "terms_version": "2026-12"
+    },
+    "screening": {
+      "result": "reject",
+      "tool": "docloop-screen/0.1.0",
+      "at": "2026-12-09T12:00:01Z",
+      "findings": [
+        {
+          "code": "external_relationship",
+          "part": "word/_rels/settings.xml.rels",
+          "detail": "attachedTemplate with an external target"
+        }
+      ]
+    },
+    "triage": {
+      "decision": "reject",
+      "decided_by": "human:@TATOAO",
+      "decided_at": "2026-12-09T13:00:00Z",
+      "reason": "screening"
+    }
+  }
+}

@@ -41,6 +41,7 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 | [05-comparator.md](05-comparator.md) | Comparator interface, diff report, redline output, standard metrics, model-assisted comparators |
 | [06-loop.md](06-loop.md) | Corpus manifest, implementation registry, branch and tag conventions, run and gate records |
 | [07-collaboration.md](07-collaboration.md) | Roles, task claiming and handover, change classes and evidence, rules for coding agents, review and merge |
+| [08-corpus-intake.md](08-corpus-intake.md) | How documents enter the corpus: channels, consent, screening of untrusted files, triage, scrubbing, retention, public data layout |
 | [schemas/](schemas/) | JSON Schemas (Draft 2020-12) for all of the above |
 | [ops/catalog.json](ops/catalog.json) | Edit operation catalog with Word VBA equivalents |
 | [examples/](examples/) | Valid and invalid instances used by the checker |

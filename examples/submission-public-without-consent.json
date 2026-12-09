@@ -1,0 +1,33 @@
+{
+  "$schema_ref": "intake.schema.json#/$defs/Submission",
+  "valid": false,
+  "instance": {
+    "schema": "docloop.submission/1",
+    "id": "sub-20261209-0b51e6d4",
+    "received_at": "2026-12-09T11:02:00Z",
+    "channel": "report",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "size": 912004,
+    "consent": {
+      "level": "private",
+      "terms_version": "2026-12"
+    },
+    "deletion_token_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "report": {
+      "description": "Table rows split across pages differently from Word."
+    },
+    "screening": {
+      "result": "pass",
+      "tool": "docloop-screen/0.1.0",
+      "at": "2026-12-09T11:02:05Z",
+      "findings": []
+    },
+    "triage": {
+      "decision": "public",
+      "decided_by": "human:@TATOAO",
+      "decided_at": "2026-12-10T08:00:00Z",
+      "case_id": "sub-20261209-7f3a9c21-numbering",
+      "scrubbed_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    }
+  }
+}

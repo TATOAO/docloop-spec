@@ -76,11 +76,15 @@
                 "enum": [
                   "collected",
                   "synthesized",
-                  "reduced"
+                  "reduced",
+                  "submitted"
                 ]
               },
               "reduced_from": {
                 "type": "string"
+              },
+              "submission": {
+                "$ref": "intake.schema.json#/$defs/SubmissionId"
               },
               "ops": {
                 "type": "array",
@@ -96,18 +100,36 @@
                 "minItems": 1
               }
             },
-            "if": {
-              "properties": {
-                "origin": {
-                  "const": "reduced"
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "origin": {
+                      "const": "reduced"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "reduced_from"
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "origin": {
+                      "const": "submitted"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "submission"
+                  ]
                 }
               }
-            },
-            "then": {
-              "required": [
-                "reduced_from"
-              ]
-            },
+            ],
             "additionalProperties": false
           }
         }

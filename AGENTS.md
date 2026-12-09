@@ -8,7 +8,7 @@ The DocLoop interface specification and the Word reference implementation.
 
 | Path | Contents |
 |---|---|
-| `01-protocol.md` … `07-collaboration.md` | The specification (English, RFC 2119 keywords) |
+| `01-protocol.md` … `08-corpus-intake.md` | The specification (English, RFC 2119 keywords) |
 | `schemas/` | JSON Schemas, Draft 2020-12, `$id` base `https://docloop.invalid/schemas/` |
 | `ops/catalog.json` | Edit operation catalog with Word VBA equivalents; append-only |
 | `examples/` | Valid and invalid instances that the checker tests |

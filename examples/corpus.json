@@ -43,6 +43,18 @@
         "features": [
           "w:tbl"
         ]
+      },
+      {
+        "id": "sub-20261209-7f3a9c21-numbering",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "license": "CC-BY-4.0",
+        "redistributable": true,
+        "split": "regression",
+        "features": [
+          "w:numPr"
+        ],
+        "origin": "submitted",
+        "submission": "sub-20261209-7f3a9c21"
       }
     ]
   }

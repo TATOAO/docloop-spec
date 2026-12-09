@@ -22,7 +22,7 @@ Like the rest of the specification, it governs boundaries, not internals: which 
 | Implementation owner | human | Owns one or more implementation IDs; reviews and merges changes to them | per implementation, listed in its `docloop.impl.json` `owners` |
 | Contributor | human or agent | Works on claimed tasks and opens pull requests | anyone |
 | Iterator | agent (automated) | Runs the loop: proposes changes on experiment branches with run and gate records; files failure-cluster issues | `docloop-ratchet` |
-| Curator | human or agent | Proposes corpus cases for `train` and `regression` | anyone |
+| Curator | human or agent | Proposes corpus cases for `train` and `regression`. Triage of submitted documents is done by people the maintainer names ([08 §7](08-corpus-intake.md#7-triage)) | anyone; triage: @TATOAO |
 
 An agent only ever acts as Contributor, Iterator or Curator, and always **on behalf of an operator**: a person with a GitHub account who started it and answers for its output. The operator is the author or co-signer of everything the agent submits (§6.1).
 
@@ -38,6 +38,7 @@ An agent only ever acts as Contributor, Iterator or Curator, and always **on beh
 | Registry, judges, gate policy | `docloop-ratchet` | maintainer | class J / G |
 | Corpus manifests, `train` and `regression` | `docloop-ratchet` | curators propose; maintainer merges | class C |
 | Held-out cases | oracle host only, never in any repository | maintainer | — |
+| Submitted documents awaiting triage | private Quarantine storage ([08 §2](08-corpus-intake.md#2-zones)) | intake service; triage curators decide | — |
 | Reference cache, official run and gate records | oracle host; published for redistributable cases (§8) | iterator, oracle operator | — |
 
 ## 4. Tasks
@@ -144,8 +145,8 @@ These rules bind every coding agent working on any DocLoop repository, whoever r
 
 - Exactly one oracle host defines ground truth at any time. Its Word build is pinned: automatic updates are disabled and the build is recorded in every reference result.
 - **Upgrading Word** is a class R change: open a `kind/oracle` issue, upgrade, re-render the references, invalidate the cache ([06 §4](06-loop.md#4-reference-result-cache)), re-run the baselines, and record the change in the release notes of every affected implementation.
-- **Published references.** Reference renders of redistributable corpus cases are published, keyed by the cache key, so that contributors without Word can work against them.
-- **New references.** To get a public document rendered by the reference, open a `kind/oracle` issue linking the document and stating its license.
+- **Published references.** Reference renders of redistributable corpus cases are published in the public data ([08 §10](08-corpus-intake.md#10-public-data)), keyed by the cache key, so that contributors without Word can work against them.
+- **New references.** To get a public document rendered by the reference, open a `kind/oracle` issue linking the document and stating its license, or submit it through one of the channels of [08 §3](08-corpus-intake.md#3-channels). Documents from outside the project are screened before Word opens them ([08 §6](08-corpus-intake.md#6-screening)).
 - **Fonts.** The reference uses the fonts installed on the oracle host, and many of them may not be redistributed. Candidate implementations are therefore gated only on official runs on the oracle host. For local work elsewhere, the corpus marks cases whose fonts are all openly licensed; the fontset manifests of those cases say where to download each font.
 
 ## 9. Language and conventions
@@ -164,7 +165,6 @@ Every DocLoop repository MUST contain:
 
 ## Open questions
 
-- Where to publish reference renders: release assets, a separate data repository, or object storage.
 - How to share oracle time fairly: a queue for official runs, and a limit on official evaluations per claim.
 - Whether to allow a second oracle host. Hosts would need identical Word builds and fontsets to share a cache.
 - Whether automated agents such as the iterator should use dedicated bot accounts rather than their operator's account.
