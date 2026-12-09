@@ -1,0 +1,369 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docloop.invalid/schemas/intake.schema.json",
+  "title": "Corpus intake: submission record",
+  "$defs": {
+    "SubmissionId": {
+      "type": "string",
+      "pattern": "^sub-[0-9]{8}-[0-9a-f]{8}$"
+    },
+    "FindingCode": {
+      "anyOf": [
+        {
+          "enum": [
+            "size",
+            "not_docx",
+            "zip_limits",
+            "xml",
+            "macro",
+            "active_content",
+            "external_relationship",
+            "external_field",
+            "altchunk"
+          ]
+        },
+        {
+          "$ref": "common.schema.json#/$defs/ExtKey"
+        }
+      ]
+    },
+    "Submission": {
+      "type": "object",
+      "required": [
+        "schema",
+        "id",
+        "received_at",
+        "channel",
+        "sha256",
+        "size",
+        "consent"
+      ],
+      "properties": {
+        "schema": {
+          "const": "docloop.submission/1"
+        },
+        "id": {
+          "$ref": "#/$defs/SubmissionId"
+        },
+        "received_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "channel": {
+          "enum": [
+            "report",
+            "contribute"
+          ]
+        },
+        "sha256": {
+          "$ref": "common.schema.json#/$defs/Sha256"
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20971520
+        },
+        "consent": {
+          "type": "object",
+          "required": [
+            "level",
+            "terms_version"
+          ],
+          "properties": {
+            "level": {
+              "enum": [
+                "private",
+                "publish"
+              ]
+            },
+            "license": {
+              "enum": [
+                "CC-BY-4.0",
+                "CC0-1.0"
+              ]
+            },
+            "terms_version": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "if": {
+            "properties": {
+              "level": {
+                "const": "publish"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "license"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "license"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "deletion_token_sha256": {
+          "$ref": "common.schema.json#/$defs/Sha256"
+        },
+        "report": {
+          "type": "object",
+          "properties": {
+            "description": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "impl": {
+              "$ref": "common.schema.json#/$defs/ImplId"
+            },
+            "commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{7,64}$"
+            },
+            "views": {
+              "type": "array",
+              "items": {
+                "$ref": "common.schema.json#/$defs/RenderView"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "screening": {
+          "type": "object",
+          "required": [
+            "result",
+            "tool",
+            "at",
+            "findings"
+          ],
+          "properties": {
+            "result": {
+              "enum": [
+                "pass",
+                "reject"
+              ]
+            },
+            "tool": {
+              "type": "string",
+              "minLength": 1
+            },
+            "at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "findings": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "code",
+                  "part"
+                ],
+                "properties": {
+                  "code": {
+                    "$ref": "#/$defs/FindingCode"
+                  },
+                  "part": {
+                    "type": "string"
+                  },
+                  "detail": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "features": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "result": {
+                "const": "reject"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "findings": {
+                "minItems": 1
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "findings": {
+                "maxItems": 0
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "triage": {
+          "type": "object",
+          "required": [
+            "decision",
+            "decided_by",
+            "decided_at"
+          ],
+          "properties": {
+            "decision": {
+              "enum": [
+                "reject",
+                "duplicate",
+                "heldout",
+                "public"
+              ]
+            },
+            "decided_by": {
+              "type": "string",
+              "pattern": "^human:@[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$"
+            },
+            "decided_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "case_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]+$"
+            },
+            "duplicate_of": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]+$"
+            },
+            "scrubbed_sha256": {
+              "$ref": "common.schema.json#/$defs/Sha256"
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "decision": {
+                    "enum": [
+                      "heldout",
+                      "public"
+                    ]
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "case_id"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "decision": {
+                    "const": "public"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "scrubbed_sha256"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "decision": {
+                    "const": "duplicate"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "duplicate_of"
+                ]
+              }
+            }
+          ],
+          "additionalProperties": false
+        }
+      },
+      "dependentRequired": {
+        "triage": [
+          "screening"
+        ]
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "triage"
+            ],
+            "properties": {
+              "triage": {
+                "properties": {
+                  "decision": {
+                    "enum": [
+                      "heldout",
+                      "public"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "screening": {
+                "properties": {
+                  "result": {
+                    "const": "pass"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "triage"
+            ],
+            "properties": {
+              "triage": {
+                "properties": {
+                  "decision": {
+                    "const": "public"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "consent": {
+                "properties": {
+                  "level": {
+                    "const": "publish"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "$schema_ref": "intake.schema.json#/$defs/Submission",
+  "valid": false,
+  "instance": {
+    "schema": "docloop.submission/1",
+    "id": "sub-20261209-7f3a9c21",
+    "received_at": "2026-12-09T10:21:00Z",
+    "channel": "report",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "size": 48213,
+    "consent": {
+      "level": "publish",
+      "terms_version": "2026-12"
+    },
+    "deletion_token_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "report": {
+      "description": "Second-level numbering is indented too far.",
+      "impl": "press-rs",
+      "commit": "4c46db0",
+      "views": [
+        {
+          "revisions": "final"
+        }
+      ]
+    },
+    "screening": {
+      "result": "pass",
+      "tool": "docloop-screen/0.1.0",
+      "at": "2026-12-09T10:21:04Z",
+      "findings": [],
+      "features": [
+        "w:numPr",
+        "w:lvl/w:ind"
+      ]
+    },
+    "triage": {
+      "decision": "public",
+      "decided_by": "human:@TATOAO",
+      "decided_at": "2026-12-10T08:00:00Z",
+      "case_id": "sub-20261209-7f3a9c21-numbering",
+      "scrubbed_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    }
+  }
+}
