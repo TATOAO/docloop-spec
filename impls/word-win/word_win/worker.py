@@ -37,6 +37,20 @@ def strip_mark_of_the_web(path: Path) -> bool:
         return False
 
 
+def publish_result(job_dir: Path, result: dict) -> None:
+    try:
+        common.write_json_atomic(job_dir / "result.json", result)
+    except OSError:
+        log.exception("job %s could not publish its result", job_dir.name)
+        # Do not report a successful export if its receipt could not be saved.
+        # If the entire directory is unavailable the caller will time out.
+        try:
+            common.write_json_atomic(job_dir / "result.error.json", {"status": "error", "error": {
+                "code": "environment", "message": "Word worker could not publish the job result"}})
+        except OSError:
+            log.exception("job %s could not publish its failure", job_dir.name)
+
+
 class Worker:
     def __init__(self, spool: Path, *, binary_doc: bool = False):
         self.spool = spool
@@ -87,8 +101,12 @@ class Worker:
             if self.state["binary_doc"]:
                 self.stopping.set()
                 heartbeat.join()
-                (self.spool / "worker.json").unlink(missing_ok=True)
-                self.session.close()
+                try:
+                    common.retry_permission(lambda: (self.spool / "worker.json").unlink(missing_ok=True))
+                except OSError:
+                    log.exception("could not remove trial worker heartbeat")
+                finally:
+                    self.session.close()
 
     def serve(self):
         self.set(state="hashing-fonts")
@@ -126,7 +144,7 @@ class Worker:
         except OSError:
             return False
         if (job_dir / "cancel").exists():
-            common.write_json_atomic(job_dir / "result.json", {"status": "error", "error": {
+            publish_result(job_dir, {"status": "error", "error": {
                 "code": "timeout", "message": "cancelled by the caller before it started"}})
             return True
         self.set(state="busy", current_job=job_id)
@@ -135,7 +153,7 @@ class Worker:
         except Exception as exc:  # never let one job kill the worker
             log.exception("job %s crashed", job_id)
             result = {"status": "error", "error": {"code": "internal", "message": f"worker error: {exc!r}"}}
-        common.write_json_atomic(job_dir / "result.json", result)
+        publish_result(job_dir, result)
         with self.lock:
             self.state.update(state="idle", current_job=None, jobs_done=self.state["jobs_done"] + 1,
                               word_build=self.session.build or self.state["word_build"], word_pid=self.session.pid)
@@ -163,6 +181,12 @@ class Worker:
         base = {"started_at": started_iso, "word_build": self.session.build, "fontset": self.fontset_id}
         try:
             settings = self.session.render(src, pdf, view, deadline_s)
+            if receipt:
+                # A changed queue copy cannot attest to the preflight digest.
+                binary.worker_input(job_dir, job, self.state["binary_doc"])
+        except binary.BinaryError as exc:
+            return dict(base, status="error", error={"code": exc.code, "message": exc.message},
+                        duration_ms=int((time.monotonic() - t0) * 1000))
         except WordJobError as exc:
             return dict(base, status="error", word_build=self.session.build or base["word_build"],
                         error={"code": exc.code, "message": exc.message, "details": exc.details},

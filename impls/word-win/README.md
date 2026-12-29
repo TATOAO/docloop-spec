@@ -111,8 +111,8 @@ document's SHA-256 in `document.sha256` to pin a particular file.
 ```
 
 The shim validates a bounded snapshot and writes it as `input.doc`. The worker
-checks the same bytes and digest before opening its read-only copy. It verifies
-macro and update settings, and requires Word to report binary format
+checks the bytes and digest before opening its read-only copy and again after
+export. It verifies macro and update settings, and requires Word to report binary format
 (`Document.SaveFormat` 0). The host provenance includes `x-word-win.input_format`
 and `x-word-win.save_format`. View, PDF export and normalization use the DOCX
 code path. Keep these measurements separate from the official reference cache.
@@ -121,6 +121,12 @@ This supports a conservative subset of binary controls up to 20 MiB. Templates,
 password protection, fields, command and association tables, VBA, embedded
 storage and unknown streams are excluded. Other Word files may also fail
 preflight or be refused by Word.
+
+The queue tolerates short sharing violations when publishing or reading the
+result (up to four 50 ms waits). These retries never start another export.
+If publication fails, the worker logs the failure and tries to leave an error
+receipt in the same job directory. If the directory is unwritable, the caller
+can only time out. Inspect the job ID and worker log before repeating a job.
 
 For a repeatability check on named controls, use a fresh output directory.
 It retains requests, responses, both PDFs and a summary. Finish the worker

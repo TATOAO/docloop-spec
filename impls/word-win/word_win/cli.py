@@ -14,6 +14,7 @@ import sys
 import time
 import uuid
 import zipfile
+from functools import partial
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
@@ -74,6 +75,31 @@ def check_docx(path: Path) -> None:
         raise Failure("invalid_input", "ZIP file is not a WordprocessingML package")
 
 
+def wait_for_result(job_dir: Path, give_up: float) -> dict:
+    # A worker unable to publish result.json can still signal a failed job.
+    # Never resubmit a ticket on a sharing violation: Word may have finished.
+    while True:
+        for name in ("result.json", "result.error.json"):
+            try:
+                result = common.retry_permission(partial(common.read_json, job_dir / name), until=give_up)
+            except FileNotFoundError:
+                continue
+            except (OSError, ValueError) as exc:
+                raise Failure("environment", f"cannot read Word worker result: {exc}", {"job": job_dir.name}) from exc
+            if not isinstance(result, dict) or result.get("status") not in ("ok", "error"):
+                raise Failure("internal", "invalid worker result", {"job": job_dir.name})
+            if name == "result.error.json" or result["status"] == "error":
+                error = result.get("error")
+                if (result["status"] != "error" or not isinstance(error, dict)
+                        or not {"code", "message"} <= error.keys()):
+                    raise Failure("internal", "invalid worker error receipt", {"job": job_dir.name})
+            return result
+        if time.monotonic() >= give_up:
+            (job_dir / "cancel").touch()
+            raise Failure("timeout", "no result from the Word worker in time", {"job": job_dir.name})
+        time.sleep(0.2)
+
+
 def render(request: dict, request_dir: Path, out: Path, warnings: list) -> tuple[dict, dict]:
     params = request["params"]
     errors = schema_errors("render.schema.json#/$defs/RenderParams", params)
@@ -123,13 +149,7 @@ def render(request: dict, request_dir: Path, out: Path, warnings: list) -> tuple
         shutil.copyfile(doc, job_dir / "input.docx")
     common.write_json_atomic(spool / "inbox" / f"{job_id}.json", ticket)
     give_up = time.monotonic() + deadline_ms / 1000 * 2 + 60  # deadline counts from the start of the job
-    result_path = job_dir / "result.json"
-    while not result_path.exists():
-        if time.monotonic() > give_up:
-            (job_dir / "cancel").touch()
-            raise Failure("timeout", "no result from the Word worker in time", {"job": job_id})
-        time.sleep(0.2)
-    result = common.read_json(result_path)
+    result = wait_for_result(job_dir, give_up)
     warnings.extend(result.get("warnings", []))
     worker_info = {"build": result.get("word_build"), "fontset": result.get("fontset"),
                    "settings": result.get("settings"), "job": job_id}

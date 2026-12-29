@@ -141,3 +141,99 @@ class BinaryCliTests(unittest.TestCase):
                 self.assertEqual((code, response["error"]["code"]), (1, "internal"))
                 self.assertEqual(response["status"], "error")
                 self.assertIsNone(response["result"])
+
+    def submit_with_result_lock(self, *, denied_reads=0, publish_failed=False):
+        request, out = self.root / "request.json", self.root / "out"
+        common.write_json_atomic(request, {
+            "schema": "docloop.request/1", "interface": "renderer", "method": "render", "id": "locked",
+            "params": {"document": {"path": self.doc.name}, "outputs": ["pdf"], "options": {FORMAT: "doc"}},
+        })
+        common.write_json_atomic(self.spool / "worker.json", dict(self.state, updated_epoch=time.time()))
+        replace, read_text = os.replace, Path.read_text
+        submitted, reads = [], []
+
+        def publish(src, dst):
+            replace(src, dst)
+            ticket = Path(dst)
+            if ticket.parent != self.spool / "inbox":
+                return
+            # Finish the job as soon as its ticket becomes visible.
+            submitted.append(ticket.stem)
+            self.assertEqual(len(submitted), 1, "the shim submitted the job twice")
+            directory = self.spool / "jobs" / ticket.stem
+            ticket.rename(directory / "job.json")
+            (directory / "document.pdf").write_bytes(b"%PDF-test")
+            if publish_failed:
+                common.write_json_atomic(directory / "result.error.json", {
+                    "status": "error", "error": {"code": "environment", "message": "Cannot publish result"},
+                })
+            else:
+                common.write_json_atomic(directory / "result.json", {
+                    "status": "ok", "page_count": 1, "view": {"revisions": "final", "comments": False},
+                    **self.ack,
+                })
+
+        def locked_read(path, *args, **kwargs):
+            if path.name == "result.json" and path.is_file():
+                reads.append(path)
+                if denied_reads is None or len(reads) <= denied_reads:
+                    raise PermissionError("result locked")
+            return read_text(path, *args, **kwargs)
+
+        # A published error must be consumed immediately. Never wait for a real job timeout.
+        delays = [None] * (0 if publish_failed else 4) + [AssertionError("too many retry delays")]
+        with (
+            patch.object(os, "replace", publish),
+            patch.object(Path, "read_text", locked_read),
+            patch.object(time, "sleep", side_effect=delays),
+        ):
+            code = cli.run(request, out)
+        job_id, = submitted
+        self.assertTrue(all(path.parent.name == job_id for path in reads))
+        response = common.read_json(out / "response.json")
+        self.assertEqual(cli.schema_errors("common.schema.json#/$defs/Response", response), [])
+        self.assertEqual((out / "document.pdf").exists(), code == 0)
+        if code:
+            self.assertEqual((code, response["status"], response["error"]["code"]), (1, "error", "environment"))
+            self.assertEqual(response["error"]["details"]["job"], job_id)
+        return response, len(reads)
+
+    def test_transient_result_lock_retries_only_the_read(self):
+        response, reads = self.submit_with_result_lock(denied_reads=2)
+        self.assertEqual((response["status"], reads), ("ok", 3))
+
+    def test_persistent_result_lock_reports_job_after_four_retries(self):
+        response, reads = self.submit_with_result_lock(denied_reads=None)
+        self.assertEqual((response["status"], reads), ("error", 5))
+
+    def test_worker_publication_error_ends_wait(self):
+        response, reads = self.submit_with_result_lock(publish_failed=True)
+        self.assertEqual((response["error"]["message"], reads), ("Cannot publish result", 0))
+
+    def test_error_receipt_cannot_publish_success_or_an_incomplete_error(self):
+        directory = self.spool / "jobs" / "failed"
+        directory.mkdir()
+        for receipt in ([], {"status": "ok"}, {"status": "error", "error": {}}):
+            with self.subTest(receipt=receipt):
+                common.write_json_atomic(directory / "result.error.json", receipt)
+                with self.assertRaises(cli.Failure) as failure:
+                    cli.wait_for_result(directory, give_up=time.monotonic() + 1)
+                self.assertEqual(failure.exception.code, "internal")
+                self.assertEqual(failure.exception.details["job"], directory.name)
+
+    def test_result_read_stops_without_retry_near_deadline_or_on_other_io_error(self):
+        directory = self.spool / "jobs" / "example"
+        directory.mkdir()
+        (directory / "result.json").write_text("{}", encoding="utf-8")
+        for error, remaining in [(PermissionError("locked"), 0.025), (OSError("read failed"), 30)]:
+            with (
+                self.subTest(error=error, remaining=remaining),
+                patch.object(time, "monotonic", return_value=100),
+                patch.object(time, "sleep", side_effect=AssertionError("unexpected retry delay")),
+                patch.object(Path, "read_text", side_effect=error) as read,
+            ):
+                with self.assertRaises(cli.Failure) as failure:
+                    cli.wait_for_result(directory, give_up=100 + remaining)
+                read.assert_called_once()
+                self.assertEqual(failure.exception.code, "environment")
+                self.assertEqual(failure.exception.details["job"], directory.name)
