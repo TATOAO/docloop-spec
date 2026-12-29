@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 IMPL_ID = "word-win"
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 PACKAGE_DIR = Path(__file__).resolve().parent
 IMPL_DIR = PACKAGE_DIR.parent
 REPO_ROOT = IMPL_DIR.parent.parent
@@ -20,11 +20,12 @@ HEARTBEAT_STALE_S = 30
 DEFAULT_DEADLINE_MS = 120_000
 
 
-def spool_dir() -> Path:
+def spool_dir(*, create: bool = True) -> Path:
     override = os.environ.get("DOCLOOP_WORD_SPOOL")
     base = Path(override) if override else Path(os.environ["LOCALAPPDATA"]) / "docloop" / "word-win"
-    for sub in ("inbox", "jobs"):
-        (base / sub).mkdir(parents=True, exist_ok=True)
+    if create:
+        for sub in ("inbox", "jobs"):
+            (base / sub).mkdir(parents=True, exist_ok=True)
     return base
 
 

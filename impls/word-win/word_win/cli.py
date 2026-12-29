@@ -19,7 +19,7 @@ from pathlib import Path
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 
-from . import common
+from . import binary, common
 
 EXIT = {"invalid_request": 2, "invalid_input": 2, "unsupported_feature": 3, "unsupported_op": 3, "timeout": 4}
 BASE = "https://docloop.invalid/schemas/"
@@ -55,7 +55,7 @@ def repo_commit() -> tuple[str | None, bool]:
 
 
 def worker_state() -> dict | None:
-    path = common.spool_dir() / "worker.json"
+    path = common.spool_dir(create=False) / "worker.json"
     try:
         state = common.read_json(path)
     except (OSError, ValueError):
@@ -83,10 +83,20 @@ def render(request: dict, request_dir: Path, out: Path, warnings: list) -> tuple
     doc = doc if doc.is_absolute() else request_dir / doc
     if not doc.is_file():
         raise Failure("invalid_input", f"document not found: {params['document']['path']}")
-    digest = common.sha256_file(doc)
+    fmt = params.get("options", {}).get("x-word-win.input_format", "docx")
+    if fmt not in ("docx", "doc"):
+        raise Failure("invalid_request", "x-word-win.input_format must be 'docx' or 'doc'")
+    if fmt == "doc":
+        try:
+            snapshot, digest = binary.read_doc(doc)
+        except binary.BinaryError as exc:
+            raise Failure(exc.code, exc.message) from exc
+    else:
+        digest = common.sha256_file(doc)
     if params["document"].get("sha256") and params["document"]["sha256"] != digest:
         raise Failure("invalid_input", "document sha256 does not match the request", {"actual": digest})
-    check_docx(doc)
+    if fmt == "docx":
+        check_docx(doc)
     for output in params["outputs"]:
         if output != "pdf":
             warnings.append({"code": "unsupported_feature", "feature": f"x-word-win.output.{output}",
@@ -96,15 +106,22 @@ def render(request: dict, request_dir: Path, out: Path, warnings: list) -> tuple
     if not state or not state["fresh"]:
         raise Failure("environment", "the Word worker is not running in the interactive session",
                       {"hint": "start the scheduled task \\docloop\\word-worker or log on to the desktop"})
+    if fmt == "doc" and state.get("binary_doc") is not True:
+        raise Failure("environment", "This worker has not enabled the binary DOC extension")
 
     spool = common.spool_dir()
     job_id = common.new_job_id()
     job_dir = spool / "jobs" / job_id
     job_dir.mkdir(parents=True)
-    shutil.copyfile(doc, job_dir / "input.docx")
     deadline_ms = request.get("deadline_ms", common.DEFAULT_DEADLINE_MS)
-    common.write_json_atomic(spool / "inbox" / f"{job_id}.json",
-                             {"id": job_id, "method": "render", "params": params, "deadline_ms": deadline_ms})
+    ticket = {"id": job_id, "method": "render", "params": params, "deadline_ms": deadline_ms}
+    if fmt == "doc":
+        # Queue the exact bytes that passed preflight, even if the source changes.
+        (job_dir / "input.doc").write_bytes(snapshot)
+        ticket.update(input_format=fmt, input_sha256=digest)
+    else:
+        shutil.copyfile(doc, job_dir / "input.docx")
+    common.write_json_atomic(spool / "inbox" / f"{job_id}.json", ticket)
     give_up = time.monotonic() + deadline_ms / 1000 * 2 + 60  # deadline counts from the start of the job
     result_path = job_dir / "result.json"
     while not result_path.exists():
@@ -119,6 +136,10 @@ def render(request: dict, request_dir: Path, out: Path, warnings: list) -> tuple
     if result["status"] != "ok":
         error = result["error"]
         raise Failure(error["code"], error["message"], dict(error.get("details") or {}, job=job_id, **{"x-word": worker_info}))
+    if fmt == "doc":
+        if result.get("input_format") != fmt or result.get("input_sha256") != digest:
+            raise Failure("internal", "The worker did not confirm the binary DOC input", {"job": job_id})
+        worker_info["input_format"] = fmt
     expected = (params.get("fontset") or {}).get("id")
     if expected and expected != result.get("fontset"):
         warnings.append({"code": "environment", "message": "requested fontset differs from the fonts installed with Word",
@@ -158,6 +179,8 @@ def run(request_path: Path, out: Path) -> int:
         "host": {"platform": "windows-arm64",
                  "reference_build": f"Microsoft Word {info['build']}" if info.get("build") else None,
                  "export_settings": (info.get("settings") or {}).get("export"),
+                 "x-word-win.input_format": info.get("input_format"),
+                 "x-word-win.save_format": (info.get("settings") or {}).get("save_format"),
                  "x-word-win.view_settings": (info.get("settings") or {}).get("view"),
                  "x-word-win.application_settings": (info.get("settings") or {}).get("application"),
                  "x-word-win.pdf_normalization": (info.get("settings") or {}).get("pdf_normalization")},

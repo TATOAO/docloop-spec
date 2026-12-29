@@ -76,6 +76,69 @@ A minimal request:
 }
 ```
 
+## Native DOC controls
+
+The normal worker and the default renderer request still accept DOCX. To measure a
+**project-authored** Word 97–2003 binary file, use a separate trial worker.
+[External intake screening](../../08-corpus-intake.md#6-screening) still excludes
+DOC. Never use this extension for submissions, downloads or unknown documents.
+The binary preflight is a format and feature check, not a trust boundary.
+
+From this directory on the interactive desktop, choose a **new** queue. Use
+the same checkout for both commands. Example in PowerShell:
+
+```powershell
+$env:DOCLOOP_WORD_SPOOL = Join-Path $env:TEMP ("word-trial-" + [guid]::NewGuid().ToString('N'))
+Start-Process .venv\Scripts\word-win-worker.exe -ArgumentList ('--doc-trial "' + $env:DOCLOOP_WORD_SPOOL + '"')
+.venv\Scripts\word-win.exe status
+```
+
+Wait for a fresh, idle worker with `binary_doc: true`, a Word build and a
+fontset. From SSH, the existing `tools/run-in-session.ps1` can run the same
+worker in the desktop session. Its caller waits until the worker exits.
+Set `DOCLOOP_WORD_SPOOL` for the shim in the other session too.
+
+Use `word-win run` as above with these renderer parameters. Supply the
+document's SHA-256 in `document.sha256` to pin a particular file.
+
+```json
+{
+  "document": { "path": "control.doc" },
+  "outputs": ["pdf"],
+  "view": { "revisions": "final", "comments": false },
+  "options": { "x-word-win.input_format": "doc" }
+}
+```
+
+The shim validates a bounded snapshot and writes it as `input.doc`. The worker
+checks the same bytes and digest before opening its read-only copy. It verifies
+macro and update settings, and requires Word to report binary format
+(`Document.SaveFormat` 0). The host provenance includes `x-word-win.input_format`
+and `x-word-win.save_format`. View, PDF export and normalization use the DOCX
+code path. Keep these measurements separate from the official reference cache.
+
+This supports a conservative subset of binary controls up to 20 MiB. Templates,
+password protection, fields, command and association tables, VBA, embedded
+storage and unknown streams are excluded. Other Word files may also fail
+preflight or be refused by Word.
+
+For a repeatability check on named controls, use a fresh output directory.
+It retains requests, responses, both PDFs and a summary. Finish the worker
+when the queue is empty. A trial also exits after 30 idle minutes.
+
+```powershell
+uv run --locked python tests/check_doc_trial.py --out trial-results control.doc edited.doc
+New-Item -ItemType File -Path (Join-Path $env:DOCLOOP_WORD_SPOOL 'finish')
+Remove-Item Env:DOCLOOP_WORD_SPOOL
+```
+
+The normal scheduled worker needs no changes. A legacy worker cannot accept
+binary jobs. To run the portable input and spool tests without desktop Word:
+
+```sh
+uv run --locked python -B -m unittest discover -s tests -v
+```
+
 ## Checks
 
 ```powershell

@@ -33,6 +33,7 @@ WD_EXPORT_DOCUMENT_WITH_MARKUP = 7
 WD_EXPORT_CREATE_NO_BOOKMARKS = 0
 WD_ALERTS_NONE = 0
 WD_DO_NOT_SAVE_CHANGES = 0
+WD_FORMAT_DOCUMENT_97 = 0
 MSO_AUTOMATION_SECURITY_FORCE_DISABLE = 3
 WD_REVISIONS_MARKUP_NONE = 0
 WD_REVISIONS_MARKUP_ALL = 2
@@ -241,13 +242,26 @@ class WordSession:
         guard.start()
         doc = None
         stage = "open"
+        binary_doc = src.suffix.lower() == ".doc"
+        settings = {}
         try:
             try:
+                if binary_doc:
+                    stage = "safety check"
+                    options = self.app.Options
+                    if (self.app.AutomationSecurity != MSO_AUTOMATION_SECURITY_FORCE_DISABLE
+                            or options.UpdateLinksAtOpen or options.UpdateLinksAtPrint or options.UpdateFieldsAtPrint):
+                        raise WordJobError("environment", "Cannot confirm Word safety settings for binary DOC")
+                    stage = "open"
                 doc = self.app.Documents.Open(
                     FileName=str(src), ConfirmConversions=False, ReadOnly=True, AddToRecentFiles=False,
                     PasswordDocument="docloop-no-password", Revert=False, Visible=False,
                     OpenAndRepair=False, NoEncodingDialog=True,
                 )
+                if binary_doc:
+                    settings["save_format"] = doc.SaveFormat
+                    if settings["save_format"] != WD_FORMAT_DOCUMENT_97 or not doc.ReadOnly:
+                        raise WordJobError("invalid_input", "Word did not open a read-only binary DOC", settings)
                 stage = "view"
                 view_settings = self._apply_view(doc, view)
                 stage = "export"
@@ -277,7 +291,7 @@ class WordSession:
             self.reset()
         export = dict(EXPORT_SETTINGS)
         export["Item"] = "wdExportDocumentWithMarkup" if view["revisions"] == "markup" else "wdExportDocumentContent"
-        return {"export": export, "view": view_settings, "application": self.app_settings}
+        return {"export": export, "view": view_settings, "application": self.app_settings, **settings}
 
     def _apply_view(self, doc, view: dict) -> dict:
         """Set the window's view as spec 03 section 4 prescribes and check that Word took it.
