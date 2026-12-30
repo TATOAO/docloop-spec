@@ -8,6 +8,8 @@ from pathlib import Path
 
 import olefile
 
+from . import common
+
 MAX_DOC_BYTES = 20 * 1024 * 1024
 
 # [MS-DOC] FibRgFcLcb entry counts indexed by the effective nFib.
@@ -26,9 +28,15 @@ class BinaryError(Exception):
 
 def read_doc(path: Path) -> tuple[bytes, str]:
     """Use one bounded snapshot for preflight, hashing and queueing."""
-    try:
+    def read() -> bytes:
         with path.open("rb") as stream:
-            data = stream.read(MAX_DOC_BYTES + 1)
+            return stream.read(MAX_DOC_BYTES + 1)
+
+    try:
+        data = common.retry_permission(read)
+    except PermissionError as exc:
+        # A locked file says nothing about the document itself.
+        raise BinaryError("environment", f"Cannot access DOC: {exc}") from exc
     except OSError as exc:
         raise BinaryError("invalid_input", f"Cannot read DOC: {exc}") from exc
     check_doc(data)

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import tempfile
 import time
 import unittest
@@ -209,6 +210,44 @@ class BinaryCliTests(unittest.TestCase):
     def test_worker_publication_error_ends_wait(self):
         response, reads = self.submit_with_result_lock(publish_failed=True)
         self.assertEqual((response["error"]["message"], reads), ("Cannot publish result", 0))
+
+    def submit_with_pdf_lock(self, denied):
+        copyfile, attempts = shutil.copyfile, []
+
+        def locked_copy(src, dst, **kwargs):
+            if Path(src).name == "document.pdf":
+                attempts.append(src)
+                if len(attempts) <= denied:
+                    Path(dst).write_bytes(b"partial")
+                    raise PermissionError("PDF locked")
+            return copyfile(src, dst, **kwargs)
+
+        with patch.object(shutil, "copyfile", locked_copy):
+            response, _ = self.submit_with_result_lock()
+        return response, len(attempts)
+
+    def test_transient_pdf_lock_retries_only_the_copy(self):
+        response, attempts = self.submit_with_pdf_lock(2)
+        self.assertEqual((response["status"], attempts), ("ok", 3))
+
+    def test_persistent_pdf_lock_reports_job_and_keeps_the_export(self):
+        response, attempts = self.submit_with_pdf_lock(100)
+        self.assertEqual((response["error"]["code"], attempts), ("environment", 5))
+        self.assertTrue((self.spool / "jobs" / response["error"]["details"]["job"] / "document.pdf").is_file())
+
+    def test_transient_heartbeat_lock_does_not_hide_the_worker(self):
+        common.write_json_atomic(self.spool / "worker.json", dict(self.state, updated_epoch=time.time()))
+        read_text, attempts = Path.read_text, []
+
+        def locked_read(path, *args, **kwargs):
+            attempts.append(path)
+            if len(attempts) <= 2:
+                raise PermissionError("heartbeat locked")
+            return read_text(path, *args, **kwargs)
+
+        with patch.object(Path, "read_text", locked_read), patch.object(time, "sleep"):
+            self.assertTrue(cli.worker_state()["fresh"])
+        self.assertEqual(len(attempts), 3)
 
     def test_error_receipt_cannot_publish_success_or_an_incomplete_error(self):
         directory = self.spool / "jobs" / "failed"

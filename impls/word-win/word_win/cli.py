@@ -14,6 +14,7 @@ import sys
 import time
 import uuid
 import zipfile
+from contextlib import suppress
 from functools import partial
 from pathlib import Path
 
@@ -58,7 +59,7 @@ def repo_commit() -> tuple[str | None, bool]:
 def worker_state() -> dict | None:
     path = common.spool_dir(create=False) / "worker.json"
     try:
-        state = common.read_json(path)
+        state = common.retry_permission(partial(common.read_json, path))
     except (OSError, ValueError):
         return None
     state["fresh"] = time.time() - state.get("updated_epoch", 0) < common.HEARTBEAT_STALE_S
@@ -164,7 +165,13 @@ def render(request: dict, request_dir: Path, out: Path, warnings: list) -> tuple
     if expected and expected != result.get("fontset"):
         warnings.append({"code": "environment", "message": "requested fontset differs from the fonts installed with Word",
                          "details": {"requested": expected, "actual": result.get("fontset")}})
-    shutil.copyfile(job_dir / "document.pdf", out / "document.pdf")
+    try:
+        common.retry_permission(partial(shutil.copyfile, job_dir / "document.pdf", out / "document.pdf"))
+    except OSError as exc:
+        # Keep the job directory: it still holds the finished export.
+        with suppress(OSError):
+            (out / "document.pdf").unlink(missing_ok=True)
+        raise Failure("environment", f"cannot copy the exported PDF: {exc}", {"job": job_id, "x-word": worker_info}) from exc
     shutil.rmtree(job_dir, ignore_errors=True)
     rendered = {"pdf": {"path": "document.pdf", "sha256": common.sha256_file(out / "document.pdf")},
                 "page_count": result["page_count"], "view": result["view"]}

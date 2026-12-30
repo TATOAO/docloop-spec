@@ -53,6 +53,44 @@ class BinaryWorkerTests(unittest.TestCase):
         self.assertNotIn("input_sha256", result)
         self.assertNotIn("input_format", result)
 
+    def recheck_with_lock(self, denied):
+        """Lock input.doc only after Word has exported it."""
+        src = self.spool / "input.doc"
+        src.write_bytes(compound_doc())
+        digest = common.sha256_file(src)
+        job = {"input_format": "doc", "input_sha256": digest, "params": {
+            "document": {"path": str(src), "sha256": digest}, "options": {"x-word-win.input_format": "doc"},
+        }}
+        exported, attempts, open_file = [], [], Path.open
+
+        def render(path, pdf, view, deadline):
+            with PdfWriter() as writer:
+                writer.add_blank_page(width=640, height=400)
+                writer.write(str(pdf))
+            exported.append(path)
+            return {"save_format": 0}
+
+        def locked_open(path, *args, **kwargs):
+            if path == src and exported:
+                attempts.append(path)
+                if len(attempts) <= denied:
+                    raise PermissionError("input locked")
+            return open_file(path, *args, **kwargs)
+
+        self.worker.session.render.side_effect = render
+        with patch.object(Path, "open", locked_open), patch.object(time, "sleep", side_effect=[None] * 4):
+            result = self.worker.handle(self.spool, job)
+        self.worker.session.render.assert_called_once()
+        return result, len(attempts)
+
+    def test_transient_input_lock_after_export_keeps_the_result(self):
+        result, attempts = self.recheck_with_lock(2)
+        self.assertEqual((result["status"], attempts), ("ok", 3))
+
+    def test_persistent_input_lock_does_not_blame_the_document(self):
+        result, attempts = self.recheck_with_lock(100)
+        self.assertEqual((result["status"], result["error"]["code"], attempts), ("error", "environment", 5))
+
     def finish_trial(self, denied):
         heartbeat = self.spool / "worker.json"
         unlink, attempts = Path.unlink, []

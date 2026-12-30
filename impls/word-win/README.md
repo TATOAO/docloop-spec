@@ -122,8 +122,16 @@ password protection, fields, command and association tables, VBA, embedded
 storage and unknown streams are excluded. Other Word files may also fail
 preflight or be refused by Word.
 
-The queue tolerates short sharing violations when publishing or reading the
-result (up to four 50 ms waits). These retries never start another export.
+**Expect files saved by Word itself to be refused.** All 15 public DOCs in a local
+sample whose metadata names Microsoft Word carry both a command table and an
+associations table, and the preflight rejects either one. The controls accepted so
+far were written by project tools, so results describe those files and not
+Word-authored DOCs.
+
+The queue tolerates short sharing violations on the worker's heartbeat, the DOC
+snapshot, the result and the exported PDF (up to four 50 ms waits). These retries
+never start another export. A DOC or PDF that stays locked is reported as
+`environment`, not as a bad document.
 If publication fails, the worker logs the failure and tries to leave an error
 receipt in the same job directory. If the directory is unwritable, the caller
 can only time out. Inspect the job ID and worker log before repeating a job.
@@ -131,6 +139,13 @@ can only time out. Inspect the job ID and worker log before repeating a job.
 For a repeatability check on named controls, use a fresh output directory.
 It retains requests, responses, both PDFs and a summary. Finish the worker
 when the queue is empty. A trial also exits after 30 idle minutes.
+
+The two exports run back to back, so a match shows short-term repeatability only.
+Word has produced different PDFs for the same input, build and fontset in separate
+batches when it substituted fonts, and most of those inputs passed the immediate
+repeat. Before using a PDF as a reference, repeat the check in a separate batch
+with a new worker and compare the two `summary.json` files. Keep both PDFs and
+exclude the input if they differ.
 
 ```powershell
 uv run --locked python tests/check_doc_trial.py --out trial-results control.doc edited.doc
