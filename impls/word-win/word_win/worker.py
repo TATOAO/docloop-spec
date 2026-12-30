@@ -4,6 +4,7 @@ Spool layout (under %LOCALAPPDATA%\\docloop\\word-win, or DOCLOOP_WORD_SPOOL):
   inbox/<id>.json      job submitted by the shim (written atomically)
   jobs/<id>/           input.docx (from the shim), job.json (claimed), outputs, result.json
   worker.json          heartbeat
+  word.json            the worker's own Word process: PID and creation time
   worker.log           log
 """
 from __future__ import annotations
@@ -22,8 +23,9 @@ import pythoncom
 from pypdf import PdfReader, PdfWriter
 
 from . import common, pdfnorm
-from .fontset import system_fontset
-from .word import WordJobError, WordSession, kill, word_pids
+from .fontset import FontsUnsettled
+from .fontwatch import FontWatch, export
+from .word import WordJobError, WordSession, kill
 
 log = logging.getLogger("word_win.worker")
 
@@ -42,7 +44,10 @@ class Worker:
         self.inbox = spool / "inbox"
         self.jobs = spool / "jobs"
         self.session = WordSession()
+        self.session.on_start = self.word_started
         self.fontset_id: str | None = None
+        self.fonts = FontWatch(spool / "fontset-cache.json")
+        self.font_lock = threading.Lock()  # held for a whole job; the heartbeat checks idle fonts under it
         self.state = {"pid": os.getpid(), "started_at": common.utcnow_iso(), "state": "starting",
                       "session_id": _session_id(), "word_build": None, "fontset": None,
                       "current_job": None, "jobs_done": 0, "version": common.VERSION}
@@ -50,6 +55,7 @@ class Worker:
 
     def heartbeat(self):
         while True:
+            self.check_idle_fonts()
             with self.lock:
                 snapshot = dict(self.state, updated_at=common.utcnow_iso(), updated_epoch=time.time())
             try:
@@ -65,21 +71,64 @@ class Worker:
     def reap_previous_word(self):
         """Kill the private Word left behind by a previous worker (COM servers outlive their client)."""
         try:
-            previous = common.read_json(self.spool / "worker.json").get("word_pid")
-        except (OSError, ValueError):
+            previous = common.read_json(self.spool / "word.json")
+            pid, started = previous["pid"], previous["started"]
+        except (OSError, ValueError, KeyError, TypeError):
             return
-        if previous and previous in word_pids():
-            log.warning("killing Word %s left by a previous worker", previous)
-            kill(previous)
+        if kill(pid, started):
+            log.warning("killed Word %s left by a previous worker", pid)
+
+    def word_started(self, pid: int, started: str | None):
+        """Record every Word at once, also one started inside a job. Its own file: the heartbeat thread writes
+        worker.json only every few seconds and could put an older PID back."""
+        self.set(word_pid=pid)
+        try:
+            common.write_json_atomic(self.spool / "word.json", {"pid": pid, "started": started})
+        except OSError:
+            log.exception("could not record the Word process")
+
+    def adopt_fonts(self, fontset: dict):
+        self.fontset_id = fontset["id"]
+        self.set(fontset=self.fontset_id, fontset_files=len(fontset["files"]), fontset_error=None)
+        try:
+            common.write_json_atomic(self.spool / "fontset.json", fontset)
+        except OSError:
+            log.exception("could not write fontset.json")
+
+    def hash_fonts(self):
+        while True:
+            try:
+                with self.font_lock:
+                    self.adopt_fonts(self.fonts.refresh(quiet_s=1, until=time.monotonic() + 30))
+                return
+            except FontsUnsettled as exc:  # stay up and say so instead of crashing or guessing an ID
+                log.error("fonts not ready: %s", exc)
+                self.set(fontset_error=str(exc))
+
+    def check_idle_fonts(self):
+        """Between jobs, notice a font that arrived, so that worker.json does not show an old fontset."""
+        if self.fontset_id is None or not self.font_lock.acquire(blocking=False):
+            return
+        try:
+            if self.fonts.changed():  # stays below HEARTBEAT_STALE_S
+                self.adopt_fonts(self.fonts.refresh(self.fonts.settle_s, until=time.monotonic() + 15))
+        except FontsUnsettled as exc:
+            log.warning("fonts changed but are not ready: %s", exc)
+            self.set(fontset_error=str(exc))
+        except Exception:  # the heartbeat must go on
+            log.exception("font check failed")
+        finally:
+            self.font_lock.release()
+
+    def handle(self, job_dir: Path, job: dict) -> dict:
+        with self.font_lock:
+            return export(self.fonts, job_dir, job, self.export_once, self.session.reset, self.adopt_fonts)
 
     def run(self):
         self.reap_previous_word()
         threading.Thread(target=self.heartbeat, daemon=True).start()
         self.set(state="hashing-fonts")
-        fontset = system_fontset(self.spool / "fontset-cache.json")
-        common.write_json_atomic(self.spool / "fontset.json", fontset)
-        self.fontset_id = fontset["id"]
-        self.set(fontset=self.fontset_id, fontset_files=len(fontset["files"]))
+        self.hash_fonts()
         try:
             self.session.ensure()
             self.set(word_build=self.session.build, word_pid=self.session.pid)
@@ -117,7 +166,7 @@ class Worker:
             self.state.update(state="idle", current_job=None, jobs_done=self.state["jobs_done"] + 1,
                               word_build=self.session.build or self.state["word_build"], word_pid=self.session.pid)
 
-    def handle(self, job_dir: Path, job: dict) -> dict:
+    def export_once(self, job_dir: Path, job: dict) -> dict:
         started_iso, t0 = common.utcnow_iso(), time.monotonic()
         params = job["params"]
         view = dict(params.get("view") or {"revisions": "final", "comments": False})

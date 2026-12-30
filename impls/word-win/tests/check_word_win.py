@@ -80,6 +80,9 @@ def main() -> int:
               resp["provenance"]["host"].get("reference_build", "").startswith("Microsoft Word 16.")
               and resp["provenance"].get("fontset", "").startswith("sha256:"),
               f"{resp['provenance']['host'].get('reference_build')} {resp['provenance'].get('fontset', '')[:20]}")
+        fonts = resp["provenance"].get("x-word-win.embedded_fonts") or []
+        check("provenance lists the embedded fonts with their versions",
+              bool(fonts) and all(f["embedded"] and f.get("version") for f in fonts), str(fonts)[:300])
 
     code2, resp2, out2, _ = render(work, "plain-final-again", fx["plain"])
     if code == 0 and code2 == 0:

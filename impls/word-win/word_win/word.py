@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pythoncom
 import pywintypes
+import win32api
 import win32com.client
 import win32gui
 import win32process
@@ -47,6 +48,9 @@ RPC_GONE = {-2147023174, -2147023170, -2147417848, -2147418111}  # server unavai
 DIALOG_GRACE_S = 8.0
 PROGRESS_WINDOW = re.compile(r"publish|发布|saving|保存|printing|打印", re.IGNORECASE)
 RECYCLE_AFTER_JOBS = 50
+QUIT_S = 20.0
+PROCESS_TERMINATE = 0x0001
+PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 
 EXPORT_SETTINGS = {
     "ExportFormat": "wdExportFormatPDF",
@@ -123,19 +127,37 @@ def full_build(app) -> str:
         return str(app.Build)
 
 
-def kill(pid: int) -> None:
+def process_started(pid: int) -> str | None:
+    """Creation time of a process, or None. Windows reuses PIDs; PID and creation time name one process."""
     try:
-        os.kill(pid, 9)  # TerminateProcess on Windows
-    except OSError:
-        pass
+        handle = win32api.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+        return win32process.GetProcessTimes(handle)["CreationTime"].isoformat()
+    except pywintypes.error:
+        return None
+
+
+def kill(pid: int, started: str | None) -> bool:
+    """Terminate the process with this PID and creation time. Any other process with the PID, for example
+    a Word the user opened since, is left alone."""
+    if started is None:
+        return False
+    try:
+        handle = win32api.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE, False, pid)
+        # The open handle keeps the PID from being reused between the check and the kill.
+        if win32process.GetProcessTimes(handle)["CreationTime"].isoformat() != started:
+            return False
+        win32api.TerminateProcess(handle, 1)
+        return True
+    except pywintypes.error:
+        return False
 
 
 class Watchdog(threading.Thread):
     """Kills Word when a job runs past its deadline or Word shows a dialog for too long."""
 
-    def __init__(self, pid: int, deadline_s: float):
+    def __init__(self, pid: int, started: str | None, deadline_s: float):
         super().__init__(daemon=True)
-        self.pid = pid
+        self.pid, self.process_started = pid, started
         self.deadline = time.monotonic() + deadline_s
         self.stopped = threading.Event()
         self.fired: str | None = None  # "timeout" | "dialog"
@@ -160,7 +182,7 @@ class Watchdog(threading.Thread):
     def _fire(self, reason, windows):
         self.fired, self.dialogs = reason, windows
         log.warning("watchdog %s: killing WINWORD %s; windows=%s", reason, self.pid, windows)
-        kill(self.pid)
+        kill(self.pid, self.process_started)
 
     def stop(self):
         self.stopped.set()
@@ -170,6 +192,8 @@ class WordSession:
     def __init__(self):
         self.app = None
         self.pid: int | None = None
+        self.started: str | None = None
+        self.on_start = None  # called with (pid, creation time) of every Word this session starts
         self.build: str | None = None
         self.jobs = 0
         self.app_settings: dict = {}
@@ -188,7 +212,13 @@ class WordSession:
             # Either we attached to an existing Word or cannot tell which process is ours.
             raise WordJobError("environment", "could not identify a private WINWORD process",
                                {"new_pids": sorted(new)})
-        self.app, self.pid, self.jobs = app, new.pop(), 0
+        pid = new.pop()
+        started = process_started(pid)
+        if started is None:  # without it the watchdog could not end this Word
+            raise WordJobError("environment", "Word ended while starting", {"pid": pid})
+        self.app, self.pid, self.started, self.jobs = app, pid, started, 0
+        if self.on_start:
+            self.on_start(self.pid, self.started)
         self.app_settings = self._configure(app)
         self.build = full_build(app)
         log.info("started Word %s pid=%s settings=%s", self.build, self.pid, self.app_settings)
@@ -218,17 +248,21 @@ class WordSession:
         return applied
 
     def close(self, killed: bool = False) -> None:
-        app, pid = self.app, self.pid
-        self.app = self.pid = None
+        app, pid, started = self.app, self.pid, self.started
+        self.app = self.pid = self.started = None
         if app is not None and not killed:
+            guard = Watchdog(pid, started, QUIT_S)  # Quit can hang on a dialog
+            guard.start()
             try:
                 app.Quit(WD_DO_NOT_SAVE_CHANGES)
             except Exception:  # a dead server raises AttributeError from late binding, not com_error
                 pass
+            finally:
+                guard.stop()
+                guard.join(timeout=5)
         if pid is not None:
             time.sleep(1)
-            if pid in word_pids():
-                kill(pid)
+            kill(pid, started)
 
     def reset(self, killed: bool = False) -> None:
         self.close(killed)
@@ -237,7 +271,7 @@ class WordSession:
     # -- rendering -------------------------------------------------------
     def render(self, src: Path, pdf: Path, view: dict, deadline_s: float) -> dict:
         self.ensure()
-        guard = Watchdog(self.pid, deadline_s)
+        guard = Watchdog(self.pid, self.started, deadline_s)
         guard.start()
         doc = None
         stage = "open"
