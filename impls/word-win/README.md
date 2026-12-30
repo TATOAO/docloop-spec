@@ -20,7 +20,7 @@ Safety and robustness:
 - A watchdog kills Word when a job passes its deadline, or when Word shows a dialog for more than a few seconds. The dialog's title and text are returned in the error details, the job fails with `environment` or `timeout`, and Word is restarted for the next job.
 - Word is recycled every 50 jobs.
 
-Export settings follow spec 03 §4 and are recorded in each response's provenance (`host.export_settings`), together with the Word build and the fontset of the fonts installed on the machine.
+Export settings follow spec 03 §4 and are recorded in each response's provenance (`host.export_settings`), together with the Word build and the fontset (see [Fonts](#fonts)).
 
 Word quirks this worker handles (measured on 16.0.20625, details in spec 03 §4):
 
@@ -28,6 +28,31 @@ Word quirks this worker handles (measured on 16.0.20625, details in spec 03 §4)
 - `View.ShowComments` does not affect the export; `comments: false` deletes the comments from the unsaved, read-only copy.
 - Word's tagged-PDF structure is not reproducible, so structure tags are off.
 - Word writes the time and a random ID into every PDF; the worker fixes those fields in place (spec 03 §1.1), so repeat renders are byte-identical.
+
+## Fonts
+
+The fontset ID follows [01 §6](../../01-protocol.md#6-fontsets) and covers every `.ttf`, `.ttc`, `.otf` and `.otc` file in:
+
+- `%WINDIR%\Fonts`;
+- `%LOCALAPPDATA%\Microsoft\Windows\Fonts`;
+- `%LOCALAPPDATA%\Microsoft\FontCache\4\CloudFonts` and its family folders, where Word puts fonts it downloads by itself when a document needs one that is not installed.
+
+Word draws the export that needs a missing font with a substitute and downloads the font in the background. On the reference host (16.0.20625.20174) exports that started up to about 5 s before the font file appeared still used the substitute. The worker therefore:
+
+1. compares the names, sizes and times of the font files before and after every export. It hashes files only when something changed;
+2. discards the PDF when the fonts changed, waits until they have been unchanged for 10 s, starts a new Word, and exports again. After 3 discarded exports, or when a font file stays locked or keeps changing, the job fails with `environment` and `details.reason: "fonts_unsettled"`, without a PDF. A successful repeat carries the warning `x-word-win.fonts_changed`;
+3. waits 10 s for a late download after an export that used a font name, embedded face or script not seen before under this fontset. Later exports with nothing new do not wait;
+4. checks the fonts between jobs too, so that `word-win status` shows the current fontset, and starts a new Word before the next export when they changed.
+
+So an accepted PDF was made by a Word process that started with exactly the fonts of its ID, and those fonts were still the same after the export. What this does not cover:
+
+- A download that takes longer than the wait, or that the wait was skipped for. The PDF's ID is still true (the font was not there), but the PDF shows the substitute and the next status has a new ID. The change is written to `worker.log` with the time since the last export.
+- A change of Word's output that leaves no trace in these folders, for example another choice of fallback font.
+- The fonts inside the Office installation (`root\vfs\Fonts\private`). They change only with the Word build, which is recorded.
+
+Each response lists the fonts of its PDF in `provenance."x-word-win.embedded_fonts"`: name, whether it is embedded, and the font's revision and version string, which Word keeps in the embedded subset. A substitution shows up there, and so do two fonts of the same name with different versions.
+
+A consumer that caches by fontset must take the ID from the response, not from an earlier `status`: the fonts can change during the render.
 
 ## Setup
 
@@ -50,7 +75,8 @@ Upgrading is a class R change: open a `kind/oracle` issue, then
 1. re-enable updates (reverse the three settings above) and update Office;
 2. disable updates again;
 3. restart the `\docloop\word-worker` task, run the checks, re-render the references and invalidate the cache;
-4. update the build named here and in the spec where it cites measurements.
+4. update the build named here and in the spec where it cites measurements;
+5. check that Word still downloads fonts into `FontCache\4\CloudFonts`, the only version of that folder the fontset covers.
 
 ## Use
 
@@ -78,6 +104,14 @@ A minimal request:
 
 ## Checks
 
+Anywhere, without Word:
+
+```sh
+uv run python -m unittest discover -s tests -p "test_*.py"
+```
+
+On the Windows host, with the worker running:
+
 ```powershell
 uv run python tests/check_word_win.py                  # fixtures generated on the fly
 uv run python tests/check_word_win.py --corpus C:\path\to\docx-folder
@@ -86,4 +120,4 @@ uv run python tests/check_word_win.py --corpus C:\path\to\docx-folder
 ## Not yet implemented
 
 - Layout IR (level 1 from Word's own line positions), PNG output, the `editor/1` interface.
-- Fontset per render: the provenance currently records the fontset of all fonts installed on the machine, not only the fonts a document used.
+- Fontset per render: the fontset covers all fonts installed on the machine, not only the files a document used. The provenance names the used fonts, but not their files.

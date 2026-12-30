@@ -115,7 +115,8 @@ def render(request: dict, request_dir: Path, out: Path, warnings: list) -> tuple
     result = common.read_json(result_path)
     warnings.extend(result.get("warnings", []))
     worker_info = {"build": result.get("word_build"), "fontset": result.get("fontset"),
-                   "settings": result.get("settings"), "job": job_id}
+                   "settings": result.get("settings"), "job": job_id,
+                   "embedded_fonts": result.get("embedded_fonts")}
     if result["status"] != "ok":
         error = result["error"]
         raise Failure(error["code"], error["message"], dict(error.get("details") or {}, job=job_id, **{"x-word": worker_info}))
@@ -170,6 +171,8 @@ def run(request_path: Path, out: Path) -> int:
         provenance["x-word-win.dirty"] = True
     if info.get("fontset"):
         provenance["fontset"] = info["fontset"]
+    if info.get("embedded_fonts") is not None:
+        provenance["x-word-win.embedded_fonts"] = info["embedded_fonts"]
     if info.get("document"):
         provenance["inputs"] = {"document": "sha256:" + info["document"]}
     response = {"schema": "docloop.response/1", "id": request_id, "status": status, "result": result,
