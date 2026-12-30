@@ -4,6 +4,7 @@ Spool layout (under %LOCALAPPDATA%\\docloop\\word-win, or DOCLOOP_WORD_SPOOL):
   inbox/<id>.json      job submitted by the shim (written atomically)
   jobs/<id>/           input.docx (from the shim), job.json (claimed), outputs, result.json
   worker.json          heartbeat
+  word.json            the worker's own Word process: PID and creation time
   worker.log           log
 """
 from __future__ import annotations
@@ -24,7 +25,7 @@ from pypdf import PdfReader, PdfWriter
 from . import common, pdfnorm
 from .fontset import FontsUnsettled
 from .fontwatch import FontWatch, export
-from .word import WordJobError, WordSession, kill, word_pids
+from .word import WordJobError, WordSession, kill
 
 log = logging.getLogger("word_win.worker")
 
@@ -43,6 +44,7 @@ class Worker:
         self.inbox = spool / "inbox"
         self.jobs = spool / "jobs"
         self.session = WordSession()
+        self.session.on_start = self.word_started
         self.fontset_id: str | None = None
         self.fonts = FontWatch(spool / "fontset-cache.json")
         self.font_lock = threading.Lock()  # held for a whole job; the heartbeat checks idle fonts under it
@@ -69,12 +71,21 @@ class Worker:
     def reap_previous_word(self):
         """Kill the private Word left behind by a previous worker (COM servers outlive their client)."""
         try:
-            previous = common.read_json(self.spool / "worker.json").get("word_pid")
-        except (OSError, ValueError):
+            previous = common.read_json(self.spool / "word.json")
+            pid, started = previous["pid"], previous["started"]
+        except (OSError, ValueError, KeyError, TypeError):
             return
-        if previous and previous in word_pids():
-            log.warning("killing Word %s left by a previous worker", previous)
-            kill(previous)
+        if kill(pid, started):
+            log.warning("killed Word %s left by a previous worker", pid)
+
+    def word_started(self, pid: int, started: str | None):
+        """Record every Word at once, also one started inside a job. Its own file: the heartbeat thread writes
+        worker.json only every few seconds and could put an older PID back."""
+        self.set(word_pid=pid)
+        try:
+            common.write_json_atomic(self.spool / "word.json", {"pid": pid, "started": started})
+        except OSError:
+            log.exception("could not record the Word process")
 
     def adopt_fonts(self, fontset: dict):
         self.fontset_id = fontset["id"]

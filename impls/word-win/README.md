@@ -18,7 +18,8 @@ Safety and robustness:
 - The worker starts its own Word with `DispatchEx` and checks that a new `WINWORD.EXE` appeared, so it never drives a Word the user has open.
 - Documents are opened read-only, without updating links, with macros force-disabled and alerts off, after removing any Mark of the Web from the worker's copy.
 - A watchdog kills Word when a job passes its deadline, or when Word shows a dialog for more than a few seconds. The dialog's title and text are returned in the error details, the job fails with `environment` or `timeout`, and Word is restarted for the next job.
-- Word is recycled every 50 jobs.
+- Word is recycled every 50 jobs, and when the fonts change. A `Quit` that hangs is ended after 20 s, or earlier when a dialog shows.
+- `word.json` records the PID and creation time of the worker's Word as soon as it starts. The worker, and the next worker's clean-up, end a process only if both match, so a Word the user opened later under the same PID is safe.
 
 Export settings follow spec 03 §4 and are recorded in each response's provenance (`host.export_settings`), together with the Word build and the fontset (see [Fonts](#fonts)).
 
@@ -39,7 +40,7 @@ The fontset ID follows [01 §6](../../01-protocol.md#6-fontsets) and covers ever
 
 Word draws the export that needs a missing font with a substitute and downloads the font in the background. On the reference host (16.0.20625.20174) exports that started up to about 5 s before the font file appeared still used the substitute. The worker therefore:
 
-1. compares the names, sizes and times of the font files before and after every export. It hashes files only when something changed;
+1. compares the names, sizes and times of the font files before and after every export. It hashes files only when something changed. A new time alone is no change when the content is the same;
 2. discards the PDF when the fonts changed, waits until they have been unchanged for 10 s, starts a new Word, and exports again. After 3 discarded exports, or when a font file stays locked or keeps changing, the job fails with `environment` and `details.reason: "fonts_unsettled"`, without a PDF. A successful repeat carries the warning `x-word-win.fonts_changed`;
 3. waits 10 s for a late download after an export that used a font name, embedded face or script not seen before under this fontset. Later exports with nothing new do not wait;
 4. checks the fonts between jobs too, so that `word-win status` shows the current fontset, and starts a new Word before the next export when they changed.
@@ -47,6 +48,8 @@ Word draws the export that needs a missing font with a substitute and downloads 
 So an accepted PDF was made by a Word process that started with exactly the fonts of its ID, and those fonts were still the same after the export. What this does not cover:
 
 - A download that takes longer than the wait, or that the wait was skipped for. The PDF's ID is still true (the font was not there), but the PDF shows the substitute and the next status has a new ID. The change is written to `worker.log` with the time since the last export.
+- A slow document. A repeated export gets only the time that is left (45 s more than the job's deadline for everything), so a document that nearly needs its whole deadline can fail with `timeout` after a download. Run it again.
+- A font file replaced by another of the same size and time.
 - A change of Word's output that leaves no trace in these folders, for example another choice of fallback font.
 - The fonts inside the Office installation (`root\vfs\Fonts\private`). They change only with the Word build, which is recorded.
 

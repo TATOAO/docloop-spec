@@ -277,7 +277,7 @@ class ExportTest(FontCase):
 
     def test_fonts_that_never_settle_stop_in_time(self):
         self.during = lambda n: self.download()
-        with patch.object(fontwatch, "EXTRA_S", 0.2), \
+        with patch.object(fontwatch, "EXTRA_S", 1.0), \
                 patch.object(fontset, "sha256_file", side_effect=PermissionError("locked")):
             result = self.job(deadline_ms=200)
         self.assertEqual(result["error"]["details"]["reason"], "fonts_unsettled")
@@ -288,6 +288,59 @@ class ExportTest(FontCase):
         self.during = lambda n: self.download() if n == 1 else None
         self.job(deadline_ms=5000)
         self.assertLessEqual(self.deadline_s, 5)
+
+    def test_time_spent_waiting_shortens_the_first_export(self):
+        self.download()  # before the job, so the job starts with a wait
+        with patch.object(fontwatch, "EXTRA_S", 1.0):
+            result = self.job(deadline_ms=2000)
+        self.assertEqual(result["status"], "ok")
+        # 3 s in all, minus the wait before (SETTLE) and the one kept for afterwards
+        self.assertLessEqual(self.deadline_s, 3 - 2 * SETTLE)
+
+    def test_good_export_is_kept_when_reading_it_used_up_the_time(self):
+        read = pdffonts.read
+
+        def slow_read(path):
+            time.sleep(1)
+            return read(path)
+
+        with patch.object(fontwatch, "EXTRA_S", 0.7), patch.object(pdffonts, "read", slow_read):
+            self.assertEqual(self.job(deadline_ms=100)["status"], "ok")
+        self.assertEqual(self.exports, 1)
+        self.job("j2")
+        self.assertGreaterEqual(self.seconds, SETTLE)  # the wait that was cut short is made up for
+
+    def test_cancelled_job_is_not_exported_again(self):
+        def cancel(number):
+            self.download(number=str(number))
+            (self.spool / "jobs" / "j1" / "cancel").touch()
+        self.during = cancel
+        result = self.job()
+        self.assertEqual((self.exports, result["error"]["code"]), (1, "timeout"))
+        self.assertFalse(self.pdf.exists())
+
+    def test_cancel_while_waiting_for_fonts_stops_before_the_export(self):
+        self.download()
+        self.later(SETTLE / 2, (self.spool / "jobs" / "j1" / "cancel").touch)
+        self.assertEqual(self.job()["error"]["code"], "timeout")
+        self.assertEqual(self.exports, 0)
+
+    def test_new_time_with_the_same_content_is_no_change(self):
+        self.during = lambda n: os.utime(self.system / "arial.ttf", (n, n))
+        result = self.job()
+        self.assertEqual((result["status"], result["fontset"], self.exports), ("ok", self.old, 1))
+        self.assertNotIn("x-word-win.fonts_changed", self.codes(result))
+        self.worker.session.reset.assert_not_called()
+
+    def test_new_content_of_the_same_size_is_a_change(self):
+        self.during = lambda n: (self.system / "arial.ttf").write_bytes(b"ARIAL")
+        self.assertEqual((self.job()["fontset"], self.exports), (expected_id(b"ARIAL"), 2))
+
+    def test_linked_font_counts(self):
+        target = self.root / "elsewhere.ttf"
+        target.write_bytes(b"linked")
+        (self.system / "link.ttf").symlink_to(target)
+        self.assertEqual(self.job()["fontset"], expected_id(b"arial", b"linked"))
 
     def test_word_error_is_passed_on(self):
         self.worker.session.render.side_effect = RuntimeError()

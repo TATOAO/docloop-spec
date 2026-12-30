@@ -54,7 +54,30 @@ class FontWatch:
         return self.fontset["id"] if self.fontset else None
 
     def changed(self) -> bool:
-        return self.stamp is None or font_stamp() != self.stamp
+        """Whether the fonts differ from the ones hashed last. Files that only got a new time are read
+        again, and are no change when the ID is still the same."""
+        stamp = font_stamp()
+        if self.stamp is None or stamp == self.stamp:
+            return self.stamp is None
+        if {p: size for p, (size, _) in stamp.items()} != {p: size for p, (size, _) in self.stamp.items()}:
+            return True
+        try:
+            if system_fontset(self.cache_path, stamp)["id"] != self.id:
+                return True
+        except FontsUnsettled:
+            return True
+        self.stamp = stamp
+        return False
+
+    def quiet(self, seconds: float) -> bool:
+        """Watch for `seconds`; False as soon as the fonts change."""
+        end = time.monotonic() + seconds
+        while not self.changed():
+            left = end - time.monotonic()
+            if left <= 0:
+                return True
+            threading.Event().wait(min(self.poll_s, left))
+        return False
 
     def stays(self, stamp: dict, seconds: float, until: float) -> bool:
         """Whether the files stay as in `stamp` for `seconds`. Raises FontsUnsettled if `until` is too early."""
@@ -109,7 +132,9 @@ def export(watch: FontWatch, job_dir: Path, job: dict, export_once: Callable[[Pa
     kept_warnings: dict[str, dict] = {}
     reason = "the font files changed during every export"
     try:
-        for attempt in range(MAX_ATTEMPTS):
+        for _ in range(MAX_ATTEMPTS):
+            if (job_dir / "cancel").exists():
+                return cancelled()
             if watch.changed():
                 restart_word()  # first, so that our own Word does not hold a font file open
                 adopt(watch.refresh(watch.settle_s, until))
@@ -117,19 +142,25 @@ def export(watch: FontWatch, job_dir: Path, job: dict, export_once: Callable[[Pa
             elif watch.word_outdated:
                 restart_word()
                 watch.word_outdated = False
-            left = until - time.monotonic()
-            if attempt and left <= 0:
-                reason = "no time left to export again"
+            if (job_dir / "cancel").exists():
+                return cancelled()
+            # Waiting for fonts may have used time; leave enough to watch for a late download afterwards.
+            left = until - time.monotonic() - watch.settle_s
+            if left <= 0:
+                reason = "waiting for the fonts left no time to export"
                 break
-            result = export_once(job_dir, job if not attempt else
-                                 dict(job, deadline_ms=max(1, int(min(deadline_s, left) * 1000))))
+            result = export_once(job_dir, dict(job, deadline_ms=max(1, int(min(deadline_s, left) * 1000))))
             watch.last_export = (job_dir.name, time.monotonic())
             if result["status"] != "ok":
                 return result
             fonts, problem = pdffonts.read(pdf)
             used = document_signals(job_dir) | {f"face:{f['name']}" for f in fonts}
-            if not watch.changed() and (used <= watch.seen or watch.stays(watch.stamp, watch.settle_s, until)):
-                watch.seen |= used
+            # Reading a large PDF can take the time reserved for watching. The PDF is still good then, as the
+            # fonts are the same now; only the wait is shorter, and the next export with these names waits again.
+            wait_s = 0 if used <= watch.seen else min(watch.settle_s, max(until - time.monotonic(), 0))
+            if watch.quiet(wait_s):
+                if wait_s == watch.settle_s:
+                    watch.seen |= used
                 result["embedded_fonts"] = fonts
                 warnings = result.setdefault("warnings", [])
                 codes = {w["code"] for w in warnings}
@@ -153,6 +184,10 @@ def export(watch: FontWatch, job_dir: Path, job: dict, export_once: Callable[[Pa
     return {"status": "error", "error": {
         "code": "environment", "message": f"the installed fonts did not settle: {reason}",
         "details": {"reason": "fonts_unsettled", "discarded_exports": len(discarded), "discarded_under": discarded}}}
+
+
+def cancelled() -> dict:
+    return {"status": "error", "error": {"code": "timeout", "message": "cancelled by the caller"}}
 
 
 def discard(pdf: Path) -> None:
