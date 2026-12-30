@@ -2,12 +2,13 @@
 
 Spool layout (under %LOCALAPPDATA%\\docloop\\word-win, or DOCLOOP_WORD_SPOOL):
   inbox/<id>.json      job submitted by the shim (written atomically)
-  jobs/<id>/           input.docx (from the shim), job.json (claimed), outputs, result.json
+  jobs/<id>/           input.docx or input.doc, job.json (claimed), outputs, result.json
   worker.json          heartbeat
   worker.log           log
 """
 from __future__ import annotations
 
+import argparse
 import io
 import logging
 import logging.handlers
@@ -21,7 +22,7 @@ from pathlib import Path
 import pythoncom
 from pypdf import PdfReader, PdfWriter
 
-from . import common, pdfnorm
+from . import binary, common, pdfnorm
 from .fontset import system_fontset
 from .word import WordJobError, WordSession, kill, word_pids
 
@@ -36,17 +37,33 @@ def strip_mark_of_the_web(path: Path) -> bool:
         return False
 
 
+def publish_result(job_dir: Path, result: dict) -> None:
+    try:
+        common.write_json_atomic(job_dir / "result.json", result)
+    except OSError:
+        log.exception("job %s could not publish its result", job_dir.name)
+        # Do not report a successful export if its receipt could not be saved.
+        # If the entire directory is unavailable the caller will time out.
+        try:
+            common.write_json_atomic(job_dir / "result.error.json", {"status": "error", "error": {
+                "code": "environment", "message": "Word worker could not publish the job result"}})
+        except OSError:
+            log.exception("job %s could not publish its failure", job_dir.name)
+
+
 class Worker:
-    def __init__(self, spool: Path):
+    def __init__(self, spool: Path, *, binary_doc: bool = False):
         self.spool = spool
         self.inbox = spool / "inbox"
         self.jobs = spool / "jobs"
         self.session = WordSession()
         self.fontset_id: str | None = None
         self.state = {"pid": os.getpid(), "started_at": common.utcnow_iso(), "state": "starting",
+                      "binary_doc": binary_doc,
                       "session_id": _session_id(), "word_build": None, "fontset": None,
                       "current_job": None, "jobs_done": 0, "version": common.VERSION}
         self.lock = threading.Lock()
+        self.stopping = threading.Event()
 
     def heartbeat(self):
         while True:
@@ -56,7 +73,8 @@ class Worker:
                 common.write_json_atomic(self.spool / "worker.json", snapshot)
             except OSError:
                 log.exception("heartbeat write failed")
-            time.sleep(common.HEARTBEAT_INTERVAL_S)
+            if self.stopping.wait(common.HEARTBEAT_INTERVAL_S):
+                return
 
     def set(self, **kw):
         with self.lock:
@@ -73,8 +91,24 @@ class Worker:
             kill(previous)
 
     def run(self):
-        self.reap_previous_word()
-        threading.Thread(target=self.heartbeat, daemon=True).start()
+        if not self.state["binary_doc"]:
+            self.reap_previous_word()
+        heartbeat = threading.Thread(target=self.heartbeat, daemon=True)
+        heartbeat.start()
+        try:
+            self.serve()
+        finally:
+            if self.state["binary_doc"]:
+                self.stopping.set()
+                heartbeat.join()
+                try:
+                    common.retry_permission(lambda: (self.spool / "worker.json").unlink(missing_ok=True))
+                except OSError:
+                    log.exception("could not remove trial worker heartbeat")
+                finally:
+                    self.session.close()
+
+    def serve(self):
         self.set(state="hashing-fonts")
         fontset = system_fontset(self.spool / "fontset-cache.json")
         common.write_json_atomic(self.spool / "fontset.json", fontset)
@@ -86,36 +120,44 @@ class Worker:
         except WordJobError as exc:
             log.error("Word not available at start: %s %s", exc.message, exc.details)
         self.set(state="idle")
+        idle_since = time.monotonic()
         while True:
-            pending = sorted(self.inbox.glob("*.json"))
-            if not pending:
-                time.sleep(0.25)
+            consumed = False
+            for ticket in sorted(self.inbox.glob("*.json")):
+                if self.take(ticket):
+                    consumed = True
+            if consumed:
+                idle_since = time.monotonic()
                 continue
-            for ticket in pending:
-                self.take(ticket)
+            if self.state["binary_doc"] and (
+                (self.spool / "finish").exists() or time.monotonic() - idle_since >= 1800
+            ):
+                return
+            time.sleep(0.25)
 
-    def take(self, ticket: Path):
+    def take(self, ticket: Path) -> bool:
         job_id = ticket.stem
         job_dir = self.jobs / job_id
         claimed = job_dir / "job.json"
         try:
             os.replace(ticket, claimed)
         except OSError:
-            return
+            return False
         if (job_dir / "cancel").exists():
-            common.write_json_atomic(job_dir / "result.json", {"status": "error", "error": {
+            publish_result(job_dir, {"status": "error", "error": {
                 "code": "timeout", "message": "cancelled by the caller before it started"}})
-            return
+            return True
         self.set(state="busy", current_job=job_id)
         try:
             result = self.handle(job_dir, common.read_json(claimed))
         except Exception as exc:  # never let one job kill the worker
             log.exception("job %s crashed", job_id)
             result = {"status": "error", "error": {"code": "internal", "message": f"worker error: {exc!r}"}}
-        common.write_json_atomic(job_dir / "result.json", result)
+        publish_result(job_dir, result)
         with self.lock:
             self.state.update(state="idle", current_job=None, jobs_done=self.state["jobs_done"] + 1,
                               word_build=self.session.build or self.state["word_build"], word_pid=self.session.pid)
+        return True
 
     def handle(self, job_dir: Path, job: dict) -> dict:
         started_iso, t0 = common.utcnow_iso(), time.monotonic()
@@ -129,13 +171,22 @@ class Worker:
                              "message": "comments are shown only in the markup view; rendered without comments"})
         if view["revisions"] == "markup":
             view.setdefault("markup_mode", "inline")
-        src = job_dir / "input.docx"
+        try:
+            src, receipt = binary.worker_input(job_dir, job, self.state["binary_doc"])
+        except binary.BinaryError as exc:
+            return {"status": "error", "error": {"code": exc.code, "message": exc.message}}
         motw = strip_mark_of_the_web(src)
         pdf = job_dir / "document.pdf"
         deadline_s = job.get("deadline_ms", common.DEFAULT_DEADLINE_MS) / 1000
         base = {"started_at": started_iso, "word_build": self.session.build, "fontset": self.fontset_id}
         try:
             settings = self.session.render(src, pdf, view, deadline_s)
+            if receipt:
+                # A changed queue copy cannot attest to the preflight digest.
+                binary.worker_input(job_dir, job, self.state["binary_doc"])
+        except binary.BinaryError as exc:
+            return dict(base, status="error", error={"code": exc.code, "message": exc.message},
+                        duration_ms=int((time.monotonic() - t0) * 1000))
         except WordJobError as exc:
             return dict(base, status="error", word_build=self.session.build or base["word_build"],
                         error={"code": exc.code, "message": exc.message, "details": exc.details},
@@ -167,7 +218,7 @@ class Worker:
             pdf.write_bytes(pdfnorm.normalize(buffer.getvalue())[0])  # pypdf writes its own /ID
         return dict(base, status="ok", word_build=self.session.build, pdf="document.pdf",
                     page_count=page_count, view=view, settings=settings, warnings=warnings,
-                    duration_ms=int((time.monotonic() - t0) * 1000))
+                    duration_ms=int((time.monotonic() - t0) * 1000), **receipt)
 
 
 def _session_id() -> int | None:
@@ -179,7 +230,15 @@ def _session_id() -> int | None:
         return None
 
 
-def main():
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="word-win-worker")
+    parser.add_argument("--doc-trial", type=Path, metavar="NEW_SPOOL",
+                        help="enable binary controls in a new, isolated queue")
+    args = parser.parse_args(argv)
+    if args.doc_trial is not None:
+        # Do not inherit a production queue, stale heartbeat or previous Word PID.
+        args.doc_trial.mkdir(parents=True, exist_ok=False)
+        os.environ["DOCLOOP_WORD_SPOOL"] = str(args.doc_trial.resolve())
     spool = common.spool_dir()
     handler = logging.handlers.RotatingFileHandler(spool / "worker.log", maxBytes=5_000_000, backupCount=3, encoding="utf-8")
     logging.basicConfig(level=logging.INFO, handlers=[handler],
@@ -193,7 +252,7 @@ def main():
     pythoncom.CoInitialize()
     log.info("worker %s starting, pid=%s", common.VERSION, os.getpid())
     try:
-        Worker(spool).run()
+        Worker(spool, binary_doc=args.doc_trial is not None).run()
     finally:
         log.info("worker exiting")
 

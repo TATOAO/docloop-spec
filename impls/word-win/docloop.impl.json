@@ -1,7 +1,8 @@
 {
   "schema": "docloop.impl/1",
   "id": "word-win",
-  "version": "0.1.0",
+  "version": "0.2.0",
+  "x-word-win.input_formats": ["docx", "doc"],
   "role": "reference",
   "implements": {
     "renderer": "1"

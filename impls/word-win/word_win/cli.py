@@ -14,12 +14,14 @@ import sys
 import time
 import uuid
 import zipfile
+from contextlib import suppress
+from functools import partial
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 
-from . import common
+from . import binary, common
 
 EXIT = {"invalid_request": 2, "invalid_input": 2, "unsupported_feature": 3, "unsupported_op": 3, "timeout": 4}
 BASE = "https://docloop.invalid/schemas/"
@@ -55,9 +57,9 @@ def repo_commit() -> tuple[str | None, bool]:
 
 
 def worker_state() -> dict | None:
-    path = common.spool_dir() / "worker.json"
+    path = common.spool_dir(create=False) / "worker.json"
     try:
-        state = common.read_json(path)
+        state = common.retry_permission(partial(common.read_json, path))
     except (OSError, ValueError):
         return None
     state["fresh"] = time.time() - state.get("updated_epoch", 0) < common.HEARTBEAT_STALE_S
@@ -74,6 +76,31 @@ def check_docx(path: Path) -> None:
         raise Failure("invalid_input", "ZIP file is not a WordprocessingML package")
 
 
+def wait_for_result(job_dir: Path, give_up: float) -> dict:
+    # A worker unable to publish result.json can still signal a failed job.
+    # Never resubmit a ticket on a sharing violation: Word may have finished.
+    while True:
+        for name in ("result.json", "result.error.json"):
+            try:
+                result = common.retry_permission(partial(common.read_json, job_dir / name), until=give_up)
+            except FileNotFoundError:
+                continue
+            except (OSError, ValueError) as exc:
+                raise Failure("environment", f"cannot read Word worker result: {exc}", {"job": job_dir.name}) from exc
+            if not isinstance(result, dict) or result.get("status") not in ("ok", "error"):
+                raise Failure("internal", "invalid worker result", {"job": job_dir.name})
+            if name == "result.error.json" or result["status"] == "error":
+                error = result.get("error")
+                if (result["status"] != "error" or not isinstance(error, dict)
+                        or not {"code", "message"} <= error.keys()):
+                    raise Failure("internal", "invalid worker error receipt", {"job": job_dir.name})
+            return result
+        if time.monotonic() >= give_up:
+            (job_dir / "cancel").touch()
+            raise Failure("timeout", "no result from the Word worker in time", {"job": job_dir.name})
+        time.sleep(0.2)
+
+
 def render(request: dict, request_dir: Path, out: Path, warnings: list) -> tuple[dict, dict]:
     params = request["params"]
     errors = schema_errors("render.schema.json#/$defs/RenderParams", params)
@@ -83,10 +110,20 @@ def render(request: dict, request_dir: Path, out: Path, warnings: list) -> tuple
     doc = doc if doc.is_absolute() else request_dir / doc
     if not doc.is_file():
         raise Failure("invalid_input", f"document not found: {params['document']['path']}")
-    digest = common.sha256_file(doc)
+    fmt = params.get("options", {}).get("x-word-win.input_format", "docx")
+    if fmt not in ("docx", "doc"):
+        raise Failure("invalid_request", "x-word-win.input_format must be 'docx' or 'doc'")
+    if fmt == "doc":
+        try:
+            snapshot, digest = binary.read_doc(doc)
+        except binary.BinaryError as exc:
+            raise Failure(exc.code, exc.message) from exc
+    else:
+        digest = common.sha256_file(doc)
     if params["document"].get("sha256") and params["document"]["sha256"] != digest:
         raise Failure("invalid_input", "document sha256 does not match the request", {"actual": digest})
-    check_docx(doc)
+    if fmt == "docx":
+        check_docx(doc)
     for output in params["outputs"]:
         if output != "pdf":
             warnings.append({"code": "unsupported_feature", "feature": f"x-word-win.output.{output}",
@@ -96,34 +133,45 @@ def render(request: dict, request_dir: Path, out: Path, warnings: list) -> tuple
     if not state or not state["fresh"]:
         raise Failure("environment", "the Word worker is not running in the interactive session",
                       {"hint": "start the scheduled task \\docloop\\word-worker or log on to the desktop"})
+    if fmt == "doc" and state.get("binary_doc") is not True:
+        raise Failure("environment", "This worker has not enabled the binary DOC extension")
 
     spool = common.spool_dir()
     job_id = common.new_job_id()
     job_dir = spool / "jobs" / job_id
     job_dir.mkdir(parents=True)
-    shutil.copyfile(doc, job_dir / "input.docx")
     deadline_ms = request.get("deadline_ms", common.DEFAULT_DEADLINE_MS)
-    common.write_json_atomic(spool / "inbox" / f"{job_id}.json",
-                             {"id": job_id, "method": "render", "params": params, "deadline_ms": deadline_ms})
+    ticket = {"id": job_id, "method": "render", "params": params, "deadline_ms": deadline_ms}
+    if fmt == "doc":
+        # Queue the exact bytes that passed preflight, even if the source changes.
+        (job_dir / "input.doc").write_bytes(snapshot)
+        ticket.update(input_format=fmt, input_sha256=digest)
+    else:
+        shutil.copyfile(doc, job_dir / "input.docx")
+    common.write_json_atomic(spool / "inbox" / f"{job_id}.json", ticket)
     give_up = time.monotonic() + deadline_ms / 1000 * 2 + 60  # deadline counts from the start of the job
-    result_path = job_dir / "result.json"
-    while not result_path.exists():
-        if time.monotonic() > give_up:
-            (job_dir / "cancel").touch()
-            raise Failure("timeout", "no result from the Word worker in time", {"job": job_id})
-        time.sleep(0.2)
-    result = common.read_json(result_path)
+    result = wait_for_result(job_dir, give_up)
     warnings.extend(result.get("warnings", []))
     worker_info = {"build": result.get("word_build"), "fontset": result.get("fontset"),
                    "settings": result.get("settings"), "job": job_id}
     if result["status"] != "ok":
         error = result["error"]
         raise Failure(error["code"], error["message"], dict(error.get("details") or {}, job=job_id, **{"x-word": worker_info}))
+    if fmt == "doc":
+        if result.get("input_format") != fmt or result.get("input_sha256") != digest:
+            raise Failure("internal", "The worker did not confirm the binary DOC input", {"job": job_id})
+        worker_info["input_format"] = fmt
     expected = (params.get("fontset") or {}).get("id")
     if expected and expected != result.get("fontset"):
         warnings.append({"code": "environment", "message": "requested fontset differs from the fonts installed with Word",
                          "details": {"requested": expected, "actual": result.get("fontset")}})
-    shutil.copyfile(job_dir / "document.pdf", out / "document.pdf")
+    try:
+        common.retry_permission(partial(shutil.copyfile, job_dir / "document.pdf", out / "document.pdf"))
+    except OSError as exc:
+        # Keep the job directory: it still holds the finished export.
+        with suppress(OSError):
+            (out / "document.pdf").unlink(missing_ok=True)
+        raise Failure("environment", f"cannot copy the exported PDF: {exc}", {"job": job_id, "x-word": worker_info}) from exc
     shutil.rmtree(job_dir, ignore_errors=True)
     rendered = {"pdf": {"path": "document.pdf", "sha256": common.sha256_file(out / "document.pdf")},
                 "page_count": result["page_count"], "view": result["view"]}
@@ -158,6 +206,8 @@ def run(request_path: Path, out: Path) -> int:
         "host": {"platform": "windows-arm64",
                  "reference_build": f"Microsoft Word {info['build']}" if info.get("build") else None,
                  "export_settings": (info.get("settings") or {}).get("export"),
+                 "x-word-win.input_format": info.get("input_format"),
+                 "x-word-win.save_format": (info.get("settings") or {}).get("save_format"),
                  "x-word-win.view_settings": (info.get("settings") or {}).get("view"),
                  "x-word-win.application_settings": (info.get("settings") or {}).get("application"),
                  "x-word-win.pdf_normalization": (info.get("settings") or {}).get("pdf_normalization")},
